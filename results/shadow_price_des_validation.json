@@ -1,0 +1,23 @@
+{
+  "n_stations": 45,
+  "delta_a_unit_hr": 0.18,
+  "hmf_full_mean": 0.9774851202964783,
+  "hmf_full_d18_mean": 0.8682302832603455,
+  "hmf_frozen_mean": 0.8187376260757446,
+  "des_pi_mean": 1.079889395042485,
+  "des_over_hmf_ratio_d02": 1.1047630011134562,
+  "des_over_hmf_ratio_d18": 1.2437822267467167,
+  "spillover_uplift_pct": 19.38929557800293,
+  "pearson_r_hmf_vs_des": 0.7426753381043386,
+  "pearson_p": 5.198190327807591e-09,
+  "spearman_rho_hmf_vs_des": 0.7364953886693016,
+  "spearman_p": 8.084149750202373e-09,
+  "cal_slope_d02": 0.9081850281610931,
+  "cal_intercept_d02": 0.1921520435389784,
+  "pearson_r_d18": 0.7412860147666304,
+  "pearson_p_d18": 5.746923195140499e-09,
+  "spearman_rho_d18": 0.7357048748353096,
+  "cal_slope_d18": 1.0100052761990734,
+  "cal_intercept_d18": 0.20297222799372006,
+  "des_positive_sign_pct": 93.33333333333333
+}

@@ -1,0 +1,133 @@
+{
+  "replication_check": {
+    "n_pairs": 64,
+    "max_err_fire_gt6m_pp": 1.4210854715202004e-14,
+    "max_err_als_first_min": 3.552713678800501e-15,
+    "sf_orig_lambda_f": 3.664248507769861,
+    "sf_locked_lambda_f": 3.664248507769861
+  },
+  "station_provenance_notes": {
+    "San Francisco": "Official municipal directory (sf_city_facilities_fire_police.csv); direct hospital turnaround pool",
+    "Los Angeles (LAFD)": "Official station directory (lafd_fire_stations.csv); 45 KMeans ambulance hubs; SF turnaround pool borrowed; demand centroids at station locations",
+    "Cincinnati": "Incident median coordinates by beat ID starting with 'ST' (KMeans fallback); SF turnaround pool borrowed",
+    "New Haven": "Incident median coordinates by fire_department_station (KMeans fallback); SF turnaround pool borrowed",
+    "Hartford": "Incident median coordinates by fire_department_station (KMeans fallback); SF turnaround pool borrowed",
+    "Waterbury": "Incident median coordinates by fire_department_station (KMeans fallback); SF turnaround pool borrowed",
+    "Bridgeport": "Incident median coordinates by fire_department_station (KMeans fallback); SF turnaround pool borrowed",
+    "Edmonton": "30 KMeans incident clusters (no public station CSV); SF turnaround pool borrowed"
+  },
+  "twins": {
+    "Bridgeport": {
+      "K_zones": 24,
+      "S_f_stations": 18,
+      "cap_f_total": 18,
+      "S_m_depots": 8,
+      "cap_m_total": 16,
+      "Lambda_f_hr": 0.5803603259304047,
+      "Lambda_m_hr": 0.9882011368206098,
+      "ed_bays": 6,
+      "ed_trans_prob": 0.65,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "Cincinnati": {
+      "K_zones": 42,
+      "S_f_stations": 26,
+      "cap_f_total": 26,
+      "S_m_depots": 14,
+      "cap_m_total": 28,
+      "Lambda_f_hr": 1.9227892971432803,
+      "Lambda_m_hr": 5.862270051778297,
+      "ed_bays": 12,
+      "ed_trans_prob": 0.68,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "Edmonton": {
+      "K_zones": 48,
+      "S_f_stations": 30,
+      "cap_f_total": 30,
+      "S_m_depots": 18,
+      "cap_m_total": 36,
+      "Lambda_f_hr": 2.2550564768131376,
+      "Lambda_m_hr": 3.914271942873948,
+      "ed_bays": 14,
+      "ed_trans_prob": 0.65,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "Hartford": {
+      "K_zones": 24,
+      "S_f_stations": 11,
+      "cap_f_total": 11,
+      "S_m_depots": 8,
+      "cap_m_total": 16,
+      "Lambda_f_hr": 0.741227817243215,
+      "Lambda_m_hr": 1.6099907227040307,
+      "ed_bays": 6,
+      "ed_trans_prob": 0.65,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "Los Angeles (LAFD)": {
+      "K_zones": 106,
+      "S_f_stations": 106,
+      "cap_f_total": 106,
+      "S_m_depots": 45,
+      "cap_m_total": 90,
+      "Lambda_f_hr": 7.863180662162803,
+      "Lambda_m_hr": 40.636819337837196,
+      "ed_bays": 40,
+      "ed_trans_prob": 0.68,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "New Haven": {
+      "K_zones": 24,
+      "S_f_stations": 10,
+      "cap_f_total": 10,
+      "S_m_depots": 8,
+      "cap_m_total": 16,
+      "Lambda_f_hr": 0.6354159046745185,
+      "Lambda_m_hr": 1.7936393679850662,
+      "ed_bays": 6,
+      "ed_trans_prob": 0.65,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "San Francisco": {
+      "K_zones": 60,
+      "S_f_stations": 45,
+      "cap_f_total": 45,
+      "S_m_depots": 22,
+      "cap_m_total": 28,
+      "Lambda_f_hr": 3.664248507769861,
+      "Lambda_m_hr": 14.645842974779871,
+      "ed_bays": 10,
+      "ed_trans_prob": 0.5881057823864045,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    },
+    "Waterbury": {
+      "K_zones": 24,
+      "S_f_stations": 11,
+      "cap_f_total": 11,
+      "S_m_depots": 8,
+      "cap_m_total": 16,
+      "Lambda_f_hr": 0.5592633253999502,
+      "Lambda_m_hr": 1.4709157133545308,
+      "ed_bays": 6,
+      "ed_trans_prob": 0.65,
+      "ed_offload_mean_min": 45.84250259399414,
+      "handoff_lockin_sec": 300.0,
+      "recall_cancel_prob": 0.8
+    }
+  }
+}

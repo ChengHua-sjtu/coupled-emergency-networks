@@ -1,0 +1,17 @@
+# Build & compiled artifacts
+build/
+__pycache__/
+*.pyc
+*.pyo
+*.so
+*.dylib
+*.o
+
+# Regenerated figures & local raw CAD archives
+figures/
+data/raw/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

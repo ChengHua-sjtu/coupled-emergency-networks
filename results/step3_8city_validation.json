@@ -1,0 +1,156 @@
+{
+  "cities": {
+    "San Francisco": {
+      "obs_full": {
+        "fire_resp_mean_min": 6.563490027813401,
+        "fire_gt6m_pct": 50.6396554726959,
+        "als_amb_resp_mean_min": 13.008127583752986,
+        "Lambda_f": 3.664248507769861,
+        "Lambda_m": 14.645842974779871,
+        "speed_f_kmh": 14.0,
+        "speed_m_kmh": 23.08582603179131
+      },
+      "blind_validation": {
+        "train_years": "2022-2024",
+        "test_year": "2025",
+        "obs_fire_resp_min": 6.6990679792049646,
+        "des_fire_resp_min": 5.5397098948806525,
+        "hmf_fire_resp_min": 5.423965697034206,
+        "obs_fire_gt6m_pct": 54.130344541303444,
+        "des_fire_gt6m_pct": 37.642105263157895,
+        "obs_amb_resp_min": 13.06005066350173,
+        "des_amb_resp_min": 13.526687769457602,
+        "hmf_amb_resp_min": 8.4607581536251,
+        "station_rho_f_des_hmf_r": 0.9894810691647925
+      }
+    },
+    "Cincinnati": {
+      "obs_full": {
+        "fire_resp_mean_min": 4.50799935970197,
+        "fire_gt6m_pct": 18.947000785820308,
+        "amb_resp_mean_min": 5.222669633269762,
+        "speed_f_kmh": 24.257496887093573,
+        "speed_m_kmh": 36.48002694270342
+      },
+      "blind_validation": {
+        "train_years": "2023-2024",
+        "test_year": "2025",
+        "obs_fire_resp_min": 4.774409696571725,
+        "des_fire_resp_min": 4.456324635838095,
+        "hmf_fire_resp_min": 4.438204077943715,
+        "obs_fire_gt6m_pct": 23.278338668636625,
+        "des_fire_gt6m_pct": 23.52941176470588,
+        "obs_amb_resp_min": 5.426298012634297,
+        "des_amb_resp_min": 5.591884450117216,
+        "hmf_amb_resp_min": 5.512453367302365,
+        "station_rho_f_des_hmf_r": 0.953219945272224
+      }
+    },
+    "New Haven": {
+      "obs_full": {
+        "fire_resp_mean_min": 4.666204904997071,
+        "fire_gt6m_pct": 14.133255210513099,
+        "amb_resp_mean_min": 4.599783345681507,
+        "speed_f_kmh": 18.44358318029837,
+        "speed_m_kmh": 25.656104967201326
+      },
+      "blind_validation": {
+        "train_years": "2018-2021",
+        "test_year": "2022",
+        "obs_fire_resp_min": 4.394986016779865,
+        "des_fire_resp_min": 5.055742384282686,
+        "hmf_fire_resp_min": 4.992848922393415,
+        "obs_fire_gt6m_pct": 14.88214143028366,
+        "des_fire_gt6m_pct": 25.40983606557377,
+        "obs_amb_resp_min": 4.379057480508456,
+        "des_amb_resp_min": 4.617331878652957,
+        "hmf_amb_resp_min": 4.6775619392054955,
+        "station_rho_f_des_hmf_r": 0.9847396851490303
+      }
+    },
+    "Hartford": {
+      "obs_full": {
+        "fire_resp_mean_min": 5.122503057480636,
+        "fire_gt6m_pct": 20.583900404528208,
+        "amb_resp_mean_min": 4.623163419726835,
+        "speed_f_kmh": 14.0,
+        "speed_m_kmh": 20.670807161591597
+      },
+      "blind_validation": {
+        "train_years": "2018-2021",
+        "test_year": "2022",
+        "obs_fire_resp_min": 6.078714999419078,
+        "des_fire_resp_min": 5.087837193686487,
+        "hmf_fire_resp_min": 5.061121242280591,
+        "obs_fire_gt6m_pct": 40.19983734169862,
+        "des_fire_gt6m_pct": 31.365935919055648,
+        "obs_amb_resp_min": 5.219472041960986,
+        "des_amb_resp_min": 4.4903854479669025,
+        "hmf_amb_resp_min": 4.4983513789384215,
+        "station_rho_f_des_hmf_r": 0.9553839976988989
+      }
+    },
+    "Waterbury": {
+      "obs_full": {
+        "fire_resp_mean_min": 7.959583946025431,
+        "fire_gt6m_pct": 65.78150679007007,
+        "amb_resp_mean_min": 8.241036739481318,
+        "speed_f_kmh": 14.0,
+        "speed_m_kmh": 14.0
+      },
+      "blind_validation": {
+        "train_years": "2018-2021",
+        "test_year": "2022",
+        "obs_fire_resp_min": 8.02822934973638,
+        "des_fire_resp_min": 7.119582449678184,
+        "hmf_fire_resp_min": 6.8779877978367425,
+        "obs_fire_gt6m_pct": 73.59402460456941,
+        "des_fire_gt6m_pct": 53.13432835820896,
+        "obs_amb_resp_min": 8.363538714813915,
+        "des_amb_resp_min": 6.857006822394445,
+        "hmf_amb_resp_min": 6.779700881321301,
+        "station_rho_f_des_hmf_r": 0.9927053165805931
+      }
+    },
+    "Bridgeport": {
+      "obs_full": {
+        "fire_resp_mean_min": 6.030800713611082,
+        "fire_gt6m_pct": 33.62892223738063,
+        "amb_resp_mean_min": 5.69913495820913,
+        "speed_f_kmh": 14.0,
+        "speed_m_kmh": 14.828959848736275
+      },
+      "blind_validation": {
+        "train_years": "2018-2020",
+        "test_year": "2021",
+        "obs_fire_resp_min": 5.076595744680851,
+        "des_fire_resp_min": 5.397090690405171,
+        "hmf_fire_resp_min": 5.264707315564852,
+        "obs_fire_gt6m_pct": 18.163493840985442,
+        "des_fire_gt6m_pct": 32.10227272727273,
+        "obs_amb_resp_min": 4.930638129211257,
+        "des_amb_resp_min": 5.780295171039188,
+        "hmf_amb_resp_min": 5.820849343974914,
+        "station_rho_f_des_hmf_r": 0.9225040725552671
+      }
+    },
+    "Edmonton": {
+      "obs_full": {
+        "svi_available": false,
+        "n_rows": 975631,
+        "med_mean_dur_min": 17.052790868211186,
+        "fire_mean_dur_min": 26.673075397014337
+      }
+    },
+    "Los Angeles (LAFD)": {
+      "obs_full": {
+        "n_rows": 9218156,
+        "ems_unit_row_share": 0.8378725636667463,
+        "fire_resp_sample_mean_min": 7.600133965101666,
+        "amb_resp_sample_mean_min": 9.337988080212405,
+        "speed_f_kmh": 14.0,
+        "speed_m_kmh": 58.0
+      }
+    }
+  }
+}

@@ -1,0 +1,292 @@
+{
+  "total_checks": 57,
+  "passed_checks": 57,
+  "all_passed": true,
+  "checks": [
+    {
+      "name": "cpp20_3tier_compile",
+      "passed": true,
+      "detail": "compiled libcoupled_des_3tier.so cleanly"
+    },
+    {
+      "name": "erlang_b_c1_a02",
+      "passed": true,
+      "detail": "0.166666666667"
+    },
+    {
+      "name": "erlang_b_c1_a10",
+      "passed": true,
+      "detail": "0.500000000000"
+    },
+    {
+      "name": "erlang_b_c1_a35",
+      "passed": true,
+      "detail": "0.777777777778"
+    },
+    {
+      "name": "erlang_b_c5_zero",
+      "passed": true,
+      "detail": "B(5,0)=0"
+    },
+    {
+      "name": "erlang_b_monotone_c",
+      "passed": true,
+      "detail": "decreasing in c"
+    },
+    {
+      "name": "erlang_b_monotone_a",
+      "passed": true,
+      "detail": "increasing in a"
+    },
+    {
+      "name": "erlang_c_mm1_pw",
+      "passed": true,
+      "detail": "pw=0.600000"
+    },
+    {
+      "name": "erlang_c_mm1_wq",
+      "passed": true,
+      "detail": "wq=1.500000"
+    },
+    {
+      "name": "anderson_contraction",
+      "passed": true,
+      "detail": "it=10, err=1.42e-13"
+    },
+    {
+      "name": "ctmc_mm2_fire_loss_block",
+      "passed": true,
+      "detail": "sim=0.0245 exact=0.0244"
+    },
+    {
+      "name": "ctmc_mm2_med_loss_block",
+      "passed": true,
+      "detail": "sim=0.0753 exact=0.0769"
+    },
+    {
+      "name": "ctmc_conservation_loss",
+      "passed": true,
+      "detail": "unit conservation exact"
+    },
+    {
+      "name": "ctmc_mm4_rho_m",
+      "passed": true,
+      "detail": "sim=0.7481 exact=0.7500"
+    },
+    {
+      "name": "ctmc_mm4_wq_m",
+      "passed": true,
+      "detail": "sim=0.4838 exact=0.5094"
+    },
+    {
+      "name": "ctmc_conservation_queue",
+      "passed": true,
+      "detail": "unit conservation exact"
+    },
+    {
+      "name": "bit_exact_determinism_rho_f",
+      "passed": true,
+      "detail": "0.3829196269024453 == 0.3829196269024453"
+    },
+    {
+      "name": "bit_exact_determinism_rho_ed",
+      "passed": true,
+      "detail": "0.17313565907972345 == 0.17313565907972345"
+    },
+    {
+      "name": "bit_exact_determinism_surv",
+      "passed": true,
+      "detail": "0.6706512810942377 == 0.6706512810942377"
+    },
+    {
+      "name": "crn_fire_call_count_invariance",
+      "passed": true,
+      "detail": "all policies see exact 585 fire calls"
+    },
+    {
+      "name": "crn_med_call_count_invariance",
+      "passed": true,
+      "detail": "all policies see exact 2236 ALS calls"
+    },
+    {
+      "name": "tier3_ed_rho_increases",
+      "passed": true,
+      "detail": "calm=0.202 -> jam=0.994"
+    },
+    {
+      "name": "tier3_ed_wall_wait_explodes",
+      "passed": true,
+      "detail": "calm=0.00m -> jam=52.09m"
+    },
+    {
+      "name": "tier3_propagates_to_amb_rho",
+      "passed": true,
+      "detail": "calm=0.585 -> jam=0.981"
+    },
+    {
+      "name": "tier3_propagates_to_amb_wait",
+      "passed": true,
+      "detail": "calm=0.25m -> jam=1705.06m"
+    },
+    {
+      "name": "tier3_cascades_to_fire_rho",
+      "passed": true,
+      "detail": "calm=0.262 -> jam=0.292"
+    },
+    {
+      "name": "tier3_cascades_to_fire_gt6m",
+      "passed": true,
+      "detail": "FullFR calm=19.92% -> jam=23.08%"
+    },
+    {
+      "name": "lockin_ablation_reduces_fire_rho",
+      "passed": true,
+      "detail": "with_lock=0.292 vs no_lock=0.254"
+    },
+    {
+      "name": "als_reserve_improves_als_resp",
+      "passed": true,
+      "detail": "res2=12.43m < res0=22.31m"
+    },
+    {
+      "name": "coupled_scor_cuts_fire_vs_fullfr",
+      "passed": true,
+      "detail": "SCOR=6.12% < FullFR=23.08%"
+    },
+    {
+      "name": "coupled_scor_beats_fullfr_surv",
+      "passed": true,
+      "detail": "SCOR=0.6730 > FullFR=0.6067"
+    },
+    {
+      "name": "shadow_pi_nonnegative_finite",
+      "passed": true,
+      "detail": "range=[4.306, 5.595]"
+    },
+    {
+      "name": "shadow_pi_fd_step_stability",
+      "passed": true,
+      "detail": "r(0.02 vs 0.005)=0.999953"
+    },
+    {
+      "name": "full_reeq_fd_captures_spillover",
+      "passed": true,
+      "detail": "full_mean=4.941 vs frozen=4.174"
+    },
+    {
+      "name": "des_micro_pert_conservation_and_load",
+      "passed": true,
+      "detail": "st0 rho_f 0.564 -> 0.591"
+    },
+    {
+      "name": "end_of_horizon_queue_bounded",
+      "passed": true,
+      "detail": "end_q_f=0, end_q_als=3"
+    },
+    {
+      "name": "sc_hmf_3tier_parity_calm_sep",
+      "passed": true,
+      "detail": "d_ed=0.005, d_m=0.009, d_f=0.001 | solve=10.6ms"
+    },
+    {
+      "name": "sc_hmf_3tier_parity_calm_full",
+      "passed": true,
+      "detail": "d_ed=0.004, d_m=0.001, d_f=0.017 | solve=20.0ms"
+    },
+    {
+      "name": "sc_hmf_3tier_parity_mod_partial",
+      "passed": true,
+      "detail": "d_ed=0.007, d_m=0.003, d_f=0.007 | solve=19.1ms"
+    },
+    {
+      "name": "sc_hmf_3tier_parity_mod_full",
+      "passed": true,
+      "detail": "d_ed=0.005, d_m=0.002, d_f=0.013 | solve=18.6ms"
+    },
+    {
+      "name": "sc_hmf_3tier_parity_high_full",
+      "passed": true,
+      "detail": "d_ed=0.013, d_m=0.017, d_f=0.014 | solve=20.3ms"
+    },
+    {
+      "name": "sc_hmf_c3_monotone_ed_stress",
+      "passed": true,
+      "detail": "C3 calm=0.358 -> jam=0.358"
+    },
+    {
+      "name": "sc_hmf_rho_ed_monotone",
+      "passed": true,
+      "detail": "rho_ed calm=0.182 -> jam=0.859"
+    },
+    {
+      "name": "sc_hmf_speed_lt100ms",
+      "passed": true,
+      "detail": "17.14 ms"
+    },
+    {
+      "name": "synthetic_station_parity_r",
+      "passed": true,
+      "detail": "r=0.9832"
+    },
+    {
+      "name": "conservation_all_checks",
+      "passed": true,
+      "detail": "all conserved"
+    },
+    {
+      "name": "synthetic_station_parity_p0",
+      "passed": true,
+      "detail": "r=0.9499"
+    },
+    {
+      "name": "fortran_view_normalization_guard",
+      "passed": true,
+      "detail": "diff=0.00e+00"
+    },
+    {
+      "name": "ed_trans_prob_zero_disables_ed_ems",
+      "passed": true,
+      "detail": "n_ed_ems=0"
+    },
+    {
+      "name": "ed_trans_prob_zero_drops_rho_m",
+      "passed": true,
+      "detail": "no_ed=0.327 < jam=0.981"
+    },
+    {
+      "name": "ed_srv_scale_monotone_rho_ed",
+      "passed": true,
+      "detail": "0.270 < 0.386 < 0.578"
+    },
+    {
+      "name": "ed_srv_scale_monotone_c3",
+      "passed": true,
+      "detail": "0.357 <= 0.358 <= 0.358"
+    },
+    {
+      "name": "celf_selects_all_unique_stations",
+      "passed": true,
+      "detail": "n=8"
+    },
+    {
+      "name": "celf_submodular_diminishing_returns",
+      "passed": true,
+      "detail": "gains=[0.24, 0.209, 0.095, 0.076]..."
+    },
+    {
+      "name": "celf_fewer_evals_than_naive",
+      "passed": true,
+      "detail": "22 <= 36"
+    },
+    {
+      "name": "shadow_pi_responds_to_local_fire_load",
+      "passed": true,
+      "detail": "s0: 4.7023 -> 7.9061"
+    },
+    {
+      "name": "within_city_svi_quartile_metrics_finite",
+      "passed": true,
+      "detail": "wq1=3.73m, wq4=4.22m"
+    }
+  ]
+}

@@ -1,0 +1,310 @@
+{
+  "sf_2sls_iv": [
+    {
+      "n_instruments": 1,
+      "first_stage_coefs": [
+        0.08331164832203394
+      ],
+      "first_stage_ses": [
+        0.002976668963441258
+      ],
+      "first_stage_F": 783.3400413864578,
+      "reduced_form_coefs": [
+        0.031281223862017274
+      ],
+      "ar_chi2": 0.33540807248296606,
+      "ar_p": 0.5624918385107749,
+      "iv_coef": 0.37547239182089776,
+      "iv_se": 0.6477631363637084,
+      "ci95_low": -0.8941433554519707,
+      "ci95_high": 1.6450881390937662,
+      "z": 0.5796445810866213,
+      "iv_p": 0.5621543227564723,
+      "n_hours": 33486,
+      "n_days": 1461,
+      "spec_id": "IV_A_gt6m_ed_uhr",
+      "outcome": "fire_gt6m_pct",
+      "instruments": "ed_unit_hr",
+      "description": "Outcome: Fire >6m (%); Inst: ED offload unit-hr; Controls: Fire calls + Weather + Holiday + 2FE"
+    },
+    {
+      "n_instruments": 2,
+      "first_stage_coefs": [
+        0.006162691648795091,
+        0.014868185698255171
+      ],
+      "first_stage_ses": [
+        0.000820355003072116,
+        0.002372255680290756
+      ],
+      "first_stage_F": 44.437111516947226,
+      "reduced_form_coefs": [
+        0.02280596143065478,
+        0.021782552488530355
+      ],
+      "ar_chi2": 1.4880057707453096,
+      "ar_p": 0.4752079005322847,
+      "iv_coef": 2.7331839505506546,
+      "iv_se": 2.367486582757199,
+      "ci95_low": -1.907089751653455,
+      "ci95_high": 7.373457652754764,
+      "z": 1.1544665006580779,
+      "iv_p": 0.24830896493377996,
+      "n_hours": 33486,
+      "n_days": 1461,
+      "spec_id": "IV_B_gt6m_ed_dwell_lag1",
+      "outcome": "fire_gt6m_pct",
+      "instruments": "ed_offload_min, ed_unit_hr_lag1",
+      "description": "Outcome: Fire >6m (%); Inst: Mean ED wall wait + 1h-lagged ED unit-hr; Controls: Med calls + Fire calls + Weather + Holiday + 2FE"
+    },
+    {
+      "n_instruments": 1,
+      "first_stage_coefs": [
+        0.08331164832203394
+      ],
+      "first_stage_ses": [
+        0.002976668963441258
+      ],
+      "first_stage_F": 783.3400413864578,
+      "reduced_form_coefs": [
+        0.0040924367384428915
+      ],
+      "ar_chi2": 1.5352397486992286,
+      "ar_p": 0.21532775212518462,
+      "iv_coef": 0.04912202340090162,
+      "iv_se": 0.03963135710162808,
+      "ci95_low": -0.028555436518289415,
+      "ci95_high": 0.12679948332009267,
+      "z": 1.2394736641224848,
+      "iv_p": 0.21517013593513834,
+      "n_hours": 33486,
+      "n_days": 1461,
+      "spec_id": "IV_C_rtmean_ed_uhr",
+      "outcome": "fire_resp_min",
+      "instruments": "ed_unit_hr",
+      "description": "Outcome: Mean fire response (min); Inst: ED offload unit-hr; Controls: Fire calls + Weather + Holiday + 2FE"
+    }
+  ],
+  "triage_8city_mean": [
+    {
+      "noise_label": "Exact triage (0% / 0%)",
+      "e_over": 0.0,
+      "e_under": 0.0,
+      "arm": "Coupled-SCOR (baseline)",
+      "fire_gt6m_pct": 28.940645377557384,
+      "obs_als_first_min": 4.4708550623261685,
+      "obs_bls_first_min": 16.15256508671995,
+      "obs_als_survival": 0.6557143515497368,
+      "true_als_survival_est": 0.6557143515497368
+    },
+    {
+      "noise_label": "Exact triage (0% / 0%)",
+      "e_over": 0.0,
+      "e_under": 0.0,
+      "arm": "Coupled-SCOR (soft-triage)",
+      "fire_gt6m_pct": 29.480947182996744,
+      "obs_als_first_min": 4.516331610091997,
+      "obs_bls_first_min": 11.814922085293114,
+      "obs_als_survival": 0.6531863930439805,
+      "true_als_survival_est": 0.6531863930439805
+    },
+    {
+      "noise_label": "Exact triage (0% / 0%)",
+      "e_over": 0.0,
+      "e_under": 0.0,
+      "arm": "Full FR (P2)",
+      "fire_gt6m_pct": 31.826797133344,
+      "obs_als_first_min": 4.5877939218348525,
+      "obs_bls_first_min": 4.633379117934153,
+      "obs_als_survival": 0.6455691575162649,
+      "true_als_survival_est": 0.6455691575162649
+    },
+    {
+      "noise_label": "Exact triage (0% / 0%)",
+      "e_over": 0.0,
+      "e_under": 0.0,
+      "arm": "Separate (P0)",
+      "fire_gt6m_pct": 24.997868575190306,
+      "obs_als_first_min": 8.441166170797588,
+      "obs_bls_first_min": 17.44004625829314,
+      "obs_als_survival": 0.47991614317474546,
+      "true_als_survival_est": 0.47991614317474546
+    },
+    {
+      "noise_label": "Mild noise (15% over / 5% under)",
+      "e_over": 0.15,
+      "e_under": 0.05,
+      "arm": "Coupled-SCOR (baseline)",
+      "fire_gt6m_pct": 29.092811037024248,
+      "obs_als_first_min": 4.515807805211767,
+      "obs_bls_first_min": 17.52992182011767,
+      "obs_als_survival": 0.6547876030479655,
+      "true_als_survival_est": 0.6428626018516386
+    },
+    {
+      "noise_label": "Mild noise (15% over / 5% under)",
+      "e_over": 0.15,
+      "e_under": 0.05,
+      "arm": "Coupled-SCOR (soft-triage)",
+      "fire_gt6m_pct": 29.475941201708125,
+      "obs_als_first_min": 4.553928929061956,
+      "obs_bls_first_min": 12.609575106624469,
+      "obs_als_survival": 0.6524934272950521,
+      "true_als_survival_est": 0.6430753069599623
+    },
+    {
+      "noise_label": "Mild noise (15% over / 5% under)",
+      "e_over": 0.15,
+      "e_under": 0.05,
+      "arm": "Full FR (P2)",
+      "fire_gt6m_pct": 31.99095512286475,
+      "obs_als_first_min": 4.616284711636424,
+      "obs_bls_first_min": 4.66352175278091,
+      "obs_als_survival": 0.6445325120379982,
+      "true_als_survival_est": 0.6424357869929238
+    },
+    {
+      "noise_label": "Mild noise (15% over / 5% under)",
+      "e_over": 0.15,
+      "e_under": 0.05,
+      "arm": "Separate (P0)",
+      "fire_gt6m_pct": 24.997868575190306,
+      "obs_als_first_min": 8.6711285314212,
+      "obs_bls_first_min": 19.81225530097425,
+      "obs_als_survival": 0.47767488935954233,
+      "true_als_survival_est": 0.47362355262922157
+    },
+    {
+      "noise_label": "Typical MPDS (25% over / 10% under)",
+      "e_over": 0.25,
+      "e_under": 0.1,
+      "arm": "Coupled-SCOR (baseline)",
+      "fire_gt6m_pct": 29.13046710480369,
+      "obs_als_first_min": 4.529791890114436,
+      "obs_bls_first_min": 17.37866778508101,
+      "obs_als_survival": 0.6544165681113837,
+      "true_als_survival_est": 0.6309624426096268
+    },
+    {
+      "noise_label": "Typical MPDS (25% over / 10% under)",
+      "e_over": 0.25,
+      "e_under": 0.1,
+      "arm": "Coupled-SCOR (soft-triage)",
+      "fire_gt6m_pct": 29.533756992802832,
+      "obs_als_first_min": 4.570420807949062,
+      "obs_bls_first_min": 13.555193124669822,
+      "obs_als_survival": 0.6522861462246194,
+      "true_als_survival_est": 0.6336827032932298
+    },
+    {
+      "noise_label": "Typical MPDS (25% over / 10% under)",
+      "e_over": 0.25,
+      "e_under": 0.1,
+      "arm": "Full FR (P2)",
+      "fire_gt6m_pct": 31.86348047180395,
+      "obs_als_first_min": 4.59732610622434,
+      "obs_bls_first_min": 4.674354663549724,
+      "obs_als_survival": 0.6454175587390399,
+      "true_als_survival_est": 0.641052161322854
+    },
+    {
+      "noise_label": "Typical MPDS (25% over / 10% under)",
+      "e_over": 0.25,
+      "e_under": 0.1,
+      "arm": "Separate (P0)",
+      "fire_gt6m_pct": 24.997868575190306,
+      "obs_als_first_min": 8.582115031785843,
+      "obs_bls_first_min": 19.38812652676355,
+      "obs_als_survival": 0.4801769961968829,
+      "true_als_survival_est": 0.47162409538544015
+    },
+    {
+      "noise_label": "Elevated miss (25% over / 15% under)",
+      "e_over": 0.25,
+      "e_under": 0.15,
+      "arm": "Coupled-SCOR (baseline)",
+      "fire_gt6m_pct": 28.9780317142357,
+      "obs_als_first_min": 4.517761036999034,
+      "obs_bls_first_min": 17.61488927087472,
+      "obs_als_survival": 0.6545860088851975,
+      "true_als_survival_est": 0.6193662306729881
+    },
+    {
+      "noise_label": "Elevated miss (25% over / 15% under)",
+      "e_over": 0.25,
+      "e_under": 0.15,
+      "arm": "Coupled-SCOR (soft-triage)",
+      "fire_gt6m_pct": 29.371053841098306,
+      "obs_als_first_min": 4.558165127167606,
+      "obs_bls_first_min": 12.769925991778065,
+      "obs_als_survival": 0.652576869281135,
+      "true_als_survival_est": 0.6250207762001961
+    },
+    {
+      "noise_label": "Elevated miss (25% over / 15% under)",
+      "e_over": 0.25,
+      "e_under": 0.15,
+      "arm": "Full FR (P2)",
+      "fire_gt6m_pct": 31.89481130689647,
+      "obs_als_first_min": 4.590700938910445,
+      "obs_bls_first_min": 4.649417099038035,
+      "obs_als_survival": 0.6456089918057647,
+      "true_als_survival_est": 0.6393389159613201
+    },
+    {
+      "noise_label": "Elevated miss (25% over / 15% under)",
+      "e_over": 0.25,
+      "e_under": 0.15,
+      "arm": "Separate (P0)",
+      "fire_gt6m_pct": 24.997868575190306,
+      "obs_als_first_min": 8.507462243944016,
+      "obs_bls_first_min": 18.717799828965514,
+      "obs_als_survival": 0.4802603923714851,
+      "true_als_survival_est": 0.4678090569444608
+    },
+    {
+      "noise_label": "Severe noise (30% over / 20% under)",
+      "e_over": 0.3,
+      "e_under": 0.2,
+      "arm": "Coupled-SCOR (baseline)",
+      "fire_gt6m_pct": 29.019061632766967,
+      "obs_als_first_min": 4.526769199105164,
+      "obs_bls_first_min": 18.32479309411236,
+      "obs_als_survival": 0.6546205266577734,
+      "true_als_survival_est": 0.6086555149384889
+    },
+    {
+      "noise_label": "Severe noise (30% over / 20% under)",
+      "e_over": 0.3,
+      "e_under": 0.2,
+      "arm": "Coupled-SCOR (soft-triage)",
+      "fire_gt6m_pct": 29.363213887540056,
+      "obs_als_first_min": 4.561334154845321,
+      "obs_bls_first_min": 13.65148940546823,
+      "obs_als_survival": 0.6527417565273522,
+      "true_als_survival_est": 0.6167491406814184
+    },
+    {
+      "noise_label": "Severe noise (30% over / 20% under)",
+      "e_over": 0.3,
+      "e_under": 0.2,
+      "arm": "Full FR (P2)",
+      "fire_gt6m_pct": 31.863632065006552,
+      "obs_als_first_min": 4.608697355339919,
+      "obs_bls_first_min": 4.665055765884118,
+      "obs_als_survival": 0.6449861940318294,
+      "true_als_survival_est": 0.6365277373699578
+    },
+    {
+      "noise_label": "Severe noise (30% over / 20% under)",
+      "e_over": 0.3,
+      "e_under": 0.2,
+      "arm": "Separate (P0)",
+      "fire_gt6m_pct": 24.997868575190306,
+      "obs_als_first_min": 8.60167030082846,
+      "obs_bls_first_min": 19.48187952950903,
+      "obs_als_survival": 0.4794080496170122,
+      "true_als_survival_est": 0.46248195960796834
+    }
+  ]
+}
