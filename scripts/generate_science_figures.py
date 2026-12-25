@@ -2,21 +2,22 @@
 """Regenerate all 4 Main Figures and 8 Supplementary Figures for:
 'Cascading delays across coupled hospital, ambulance, and urban fire networks'.
 
-Runs single-threaded using portable repository-relative paths under data/ and results/.
-Design standards:
-- Regular (non-bold) font weight for ALL panel letters (a, b, ...) and subplot titles.
-- Cohesive restrained editorial palette; zero synthetic gradients; grayscale-legible shapes/styles.
-- American English ('Centered', 'modeled', 'neighborhood').
-- Zero overlapping text (verified via pixel-level bounding-box audit), full-range trajectories (Fig. 3d).
-- Clean SF peninsula maps in Fig. 4b,c.
-- Exact 4-outcome policy comparison in Fig. 4a and 3-part equity decomposition in Fig. 4e.
+Design & rule-compliance contract:
+- Modern plum / deep-teal / ochre editorial aesthetic matching coauthor YZ's replotted layouts.
+- Pure sans-serif typography (Arial / Helvetica / Nimbus Sans / DejaVu Sans).
+- Regular (non-heavy) font weight across ALL panel tags (a, b, ...), subplot titles, and headers.
+- Horizontal labels only (rotation=0); clean white-edged flat bars (no hatch fills).
+- Editable TrueType vector text in PDF (pdf.fonttype = 42) and SVG (svg.fonttype = 'none').
+- Automated pixel-level bounding-box collision audit across texts, bar patches, and legend boxes.
+- Fixes: Fig. 4e '-2.4' placed clear of x=0 dashed line; Fig. 3d explicit 'Other cities (Full FR)'
+  legend entry; Fig. S6a 'Local feedback alpha_loc' y-axis; Fig. 4c '2.25-fold' prose label.
+- Runs single-threaded using portable repository-relative paths under data/ and results/.
 """
 from __future__ import annotations
 
 import json
 import math
 import os
-import sys
 from pathlib import Path
 
 for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_NUM_THREADS"):
@@ -33,33 +34,38 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import colors  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle  # noqa: E402
+from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle  # noqa: E402
+from matplotlib.transforms import Bbox  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
-from scipy import optimize, stats  # noqa: E402
+from scipy import stats  # noqa: E402
 
 RES = WORK / "results"
 ORIG_RES = WORK / "results"
-RAW = WORK / "data" / "raw"
 FIG_DIR = WORK / "figures"
 FIG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Restrained Editorial Palette
-VERMILION = "#C44536"
-VERM_LT = "#F4DFDC"
-TEAL = "#1B7A78"
-TEAL_LT = "#D7ECEB"
-MIDNIGHT = "#283845"
-MID_LT = "#E7ECF0"
-AMBER = "#D48C3B"
-AMBER_LT = "#F7EBDD"
-SLATE = "#7F8C99"
-PARCHMENT = "#EDE9E0"
-COAST = "#C9C1B4"
-PARK_STONE = "#ECEAE4"
-INK = "#1D2228"
-MUTED = "#5A636E"
-GUIDE = "#E6EBEF"
+# Editorial Plum / Deep-Teal / Ochre Palette (colorblind-safe & grayscale-legible via shapes/dashes)
+PLUM = "#8E2952"
+PLUM_LT = "#F5E6EC"
+PLUM_MID = "#B96B88"
+PLUM_DARK = "#5A1A36"
+TEAL = "#0E766E"
+TEAL_LT = "#E3F2F0"
+TEAL_MID = "#4D9A93"
+OCHRE = "#B57614"
+OCHRE_LT = "#FBF2E3"
+INK = "#1F2429"
+MUTED = "#586069"
+SLATE = "#7C8590"
+RULE = "#DDE2E7"
+BAR_SEP = "#C5CDD4"
+GRID = "#EAECEF"
+LAND = "#EFEFED"
+COAST = "#D3D7DC"
+CONNECT = "#ABA1A8"
+
+OFFSHORE_SF = {"06075990100", "06075990200", "06075980401"}
 
 
 def set_science_rc() -> None:
@@ -71,21 +77,21 @@ def set_science_rc() -> None:
         "font.weight": "regular",
         "axes.labelsize": 6.4,
         "axes.labelweight": "regular",
-        "axes.titlesize": 6.9,
+        "axes.titlesize": 7.0,
         "axes.titleweight": "regular",
-        "xtick.labelsize": 5.7,
-        "ytick.labelsize": 5.7,
-        "legend.fontsize": 5.3,
-        "axes.linewidth": 0.48,
-        "axes.edgecolor": INK,
+        "xtick.labelsize": 5.8,
+        "ytick.labelsize": 5.8,
+        "legend.fontsize": 5.4,
+        "axes.linewidth": 0.50,
+        "axes.edgecolor": "#8C959F",
         "axes.spines.top": False,
         "axes.spines.right": False,
-        "xtick.major.width": 0.48,
-        "ytick.major.width": 0.48,
-        "xtick.major.size": 2.1,
-        "ytick.major.size": 2.1,
-        "xtick.color": INK,
-        "ytick.color": INK,
+        "xtick.major.width": 0.50,
+        "ytick.major.width": 0.50,
+        "xtick.major.size": 2.2,
+        "ytick.major.size": 2.2,
+        "xtick.color": MUTED,
+        "ytick.color": MUTED,
         "axes.unicode_minus": True,
         "savefig.dpi": 450,
         "pdf.fonttype": 42,
@@ -94,18 +100,51 @@ def set_science_rc() -> None:
     })
 
 
-def ptag(ax: plt.Axes, letter: str, title: str = "", x_off: float = -0.16, y_off: float = 1.045, pad: float = 4.0) -> None:
-    ax.text(x_off, y_off, letter, transform=ax.transAxes, fontsize=8.4, fontweight="regular", va="bottom", ha="left", color=INK)
-    if title:
-        ax.set_title(title, loc="left", pad=pad, fontsize=6.8, fontweight="regular", color=INK)
+def editorial_header(
+    fig: plt.Figure,
+    x: float,
+    y: float,
+    letter: str,
+    title: str,
+    right_text: str = "",
+    right_x: float = 0.975,
+    size_letter: float = 10.0,
+    size_title: float = 8.4,
+    size_right: float = 6.2,
+    gap_bar: float = 0.017,
+    gap_title: float = 0.012,
+) -> None:
+    """Place a regular-weight editorial header: plum letter | vertical rule | ink title."""
+    fig.text(x, y, letter, fontsize=size_letter, fontweight="regular", color=PLUM, ha="left", va="baseline")
+    fig.text(x + gap_bar, y + 0.0005, "|", fontsize=size_letter - 0.6, fontweight="regular", color=BAR_SEP, ha="left", va="baseline")
+    fig.text(x + gap_bar + gap_title, y, title, fontsize=size_title, fontweight="regular", color=INK, ha="left", va="baseline")
+    if right_text:
+        fig.text(right_x, y + 0.0005, right_text, fontsize=size_right, fontweight="regular", color=MUTED, ha="right", va="baseline")
+
+
+def hrule(fig: plt.Figure, y: float, x0: float = 0.025, x1: float = 0.975, color: str = RULE, lw: float = 0.65) -> None:
+    fig.add_artist(Line2D([x0, x1], [y, y], transform=fig.transFigure, color=color, lw=lw, clip_on=False))
+
+
+def fmt_minus(s: str) -> str:
+    return s.replace("-", "−")
 
 
 def audit_label_overlaps(fig: plt.Figure, stem: str) -> list[tuple[str, str]]:
-    """Pixel-level bounding-box collision check across visible in-axes text annotations."""
+    """Pixel-level bounding-box collision check across texts, bar patches, and legend boxes."""
     renderer = fig.canvas.get_renderer()
     overlaps: list[tuple[str, str]] = []
+
+    def shrink(bb: Bbox, sx: float = 0.94, sy: float = 0.90) -> Bbox:
+        cx, cy = (bb.x0 + bb.x1) * 0.5, (bb.y0 + bb.y1) * 0.5
+        hw, hh = max(bb.width * 0.5 * sx, 0.2), max(bb.height * 0.5 * sy, 0.2)
+        return Bbox.from_extents(cx - hw, cy - hh, cx + hw, cy + hh)
+
+    # 1. Per-axes checks: text x text, text x legend, text x bar patches
     for ai, ax in enumerate(fig.axes):
-        boxes = []
+        if not ax.get_visible():
+            continue
+        tboxes: list[tuple[str, Bbox]] = []
         for t in ax.texts:
             if not t.get_visible():
                 continue
@@ -113,152 +152,294 @@ def audit_label_overlaps(fig: plt.Figure, stem: str) -> list[tuple[str, str]]:
             if not txt:
                 continue
             bb = t.get_window_extent(renderer=renderer)
-            if bb.width <= 0 or bb.height <= 0:
+            if bb.width <= 0.5 or bb.height <= 0.5:
                 continue
-            # Shrink by 1 px tolerance so kissing edges don't false-alarm
-            boxes.append((txt.replace("\n", " "), bb.expanded(0.96, 0.92)))
-        for i in range(len(boxes)):
-            for j in range(i + 1, len(boxes)):
-                if boxes[i][1].overlaps(boxes[j][1]):
-                    overlaps.append((f"ax{ai}:{boxes[i][0]}", f"ax{ai}:{boxes[j][0]}"))
-    print(f"  [OVERLAP] {stem}: {len(overlaps)} text overlaps" + (f" -> {overlaps}" if overlaps else ""), flush=True)
+            tboxes.append((txt.replace("\n", " "), shrink(bb)))
+
+        # text x text
+        for i in range(len(tboxes)):
+            for j in range(i + 1, len(tboxes)):
+                if tboxes[i][1].overlaps(tboxes[j][1]):
+                    overlaps.append((f"ax{ai}:txt({tboxes[i][0]})", f"ax{ai}:txt({tboxes[j][0]})"))
+
+        # text x legend box
+        leg = ax.get_legend()
+        if leg is not None and leg.get_visible():
+            lbb = shrink(leg.get_window_extent(renderer=renderer), 0.96, 0.92)
+            for lbl, tbb in tboxes:
+                if tbb.overlaps(lbb):
+                    overlaps.append((f"ax{ai}:txt({lbl})", f"ax{ai}:legend"))
+
+        # text x bar rectangles (only true bar patches tagged via gid='databar')
+        for p in ax.patches:
+            if isinstance(p, Rectangle) and p.get_visible() and p.get_gid() == "databar":
+                pbb = shrink(p.get_window_extent(renderer=renderer), 0.96, 0.96)
+                for lbl, tbb in tboxes:
+                    if tbb.overlaps(pbb):
+                        overlaps.append((f"ax{ai}:txt({lbl})", f"ax{ai}:bar"))
+
+    # 2. Figure-level text x text
+    ftboxes: list[tuple[str, Bbox]] = []
+    for t in fig.texts:
+        if not t.get_visible():
+            continue
+        txt = t.get_text().strip()
+        if not txt or txt == "|":
+            continue
+        bb = t.get_window_extent(renderer=renderer)
+        if bb.width <= 0.5 or bb.height <= 0.5:
+            continue
+        ftboxes.append((txt.replace("\n", " "), shrink(bb)))
+    for i in range(len(ftboxes)):
+        for j in range(i + 1, len(ftboxes)):
+            if ftboxes[i][1].overlaps(ftboxes[j][1]):
+                overlaps.append((f"fig:txt({ftboxes[i][0]})", f"fig:txt({ftboxes[j][0]})"))
+
+    print(f"  [OVERLAP] {stem}: {len(overlaps)} overlaps" + (f" -> {overlaps}" if overlaps else ""), flush=True)
     return overlaps
 
 
 def save_fig(fig: plt.Figure, stem: str) -> None:
     fig.canvas.draw()
-    audit_label_overlaps(fig, stem)
+    ov = audit_label_overlaps(fig, stem)
     fig.savefig(FIG_DIR / f"{stem}.pdf", facecolor="white", bbox_inches="tight", pad_inches=0.05)
     fig.savefig(FIG_DIR / f"{stem}.png", dpi=450, facecolor="white", bbox_inches="tight", pad_inches=0.05)
     plt.close(fig)
-    print(f"  [FIG] Saved {stem}.pdf & .png", flush=True)
+    print(f"  [FIG] Saved {stem}.pdf & .png (overlaps={len(ov)})", flush=True)
 
 
-def half_violin(ax: plt.Axes, vals: np.ndarray, pos: float, side: str, color: str, width: float = 0.27, alpha: float = 0.30) -> None:
+def half_violin(
+    ax: plt.Axes,
+    vals: np.ndarray,
+    pos: float,
+    side: str,
+    color: str,
+    width: float = 0.27,
+    alpha: float = 0.30,
+) -> None:
     vals = vals[np.isfinite(vals)]
     if len(vals) < 6:
         return
-    kde = stats.gaussian_kde(vals, bw_method=0.35)
+    kde = stats.gaussian_kde(vals, bw_method=0.40)
     grid = np.linspace(vals.min(), vals.max(), 120)
     dens = kde(grid)
     dens = dens / max(dens.max(), 1e-12) * width
     if side == "right":
         ax.fill_betweenx(grid, pos, pos + dens, color=color, alpha=alpha, lw=0, zorder=2)
-        ax.plot(pos + dens, grid, color=color, lw=0.65, zorder=3)
+        ax.plot(pos + dens, grid, color=color, lw=0.60, alpha=0.8, zorder=3)
     else:
         ax.fill_betweenx(grid, pos - dens, pos, color=color, alpha=alpha, lw=0, zorder=2)
-        ax.plot(pos - dens, grid, color=color, lw=0.65, zorder=3)
+        ax.plot(pos - dens, grid, color=color, lw=0.60, alpha=0.8, zorder=3)
+
+
+def _draw_alarm_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
+    """Minimal vector alarm beacon icon."""
+    ax.add_patch(Polygon([[cx - 0.85 * s, cy - 0.50 * s], [cx + 0.85 * s, cy - 0.50 * s],
+                          [cx + 0.55 * s, cy + 0.45 * s], [cx - 0.55 * s, cy + 0.45 * s]],
+                         closed=True, fc="white", ec=INK, lw=0.75, zorder=4))
+    ax.plot([cx - 1.15 * s, cx + 1.15 * s], [cy - 0.55 * s, cy - 0.55 * s], color=INK, lw=0.85)
+    for ang in (45, 90, 135, 165, 15):
+        rad = math.radians(ang)
+        r0, r1 = 0.85 * s, 1.32 * s
+        ax.plot([cx + r0 * math.cos(rad), cx + r1 * math.cos(rad)],
+                [cy + 0.10 * s + r0 * math.sin(rad) * 0.72, cy + 0.10 * s + r1 * math.sin(rad) * 0.72],
+                color=INK, lw=0.6)
+
+
+def _draw_engine_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
+    """Minimal vector fire engine icon (plum accent)."""
+    ax.add_patch(Rectangle((cx - 1.9 * s, cy - 0.35 * s), 2.7 * s, 1.15 * s, fc=PLUM_LT, ec=PLUM, lw=0.75, zorder=4))
+    ax.add_patch(Rectangle((cx + 0.8 * s, cy - 0.35 * s), 1.05 * s, 0.90 * s, fc=PLUM_LT, ec=PLUM, lw=0.75, zorder=4))
+    ax.add_patch(Rectangle((cx + 1.02 * s, cy + 0.10 * s), 0.62 * s, 0.34 * s, fc="white", ec=PLUM, lw=0.5, zorder=5))
+    ax.plot([cx - 1.65 * s, cx + 0.55 * s], [cy + 0.98 * s, cy + 0.98 * s], color=PLUM, lw=0.75)
+    for xw in (cx - 1.15 * s, cx + 1.2 * s):
+        ax.add_patch(Circle((xw, cy - 0.42 * s), 0.30 * s, fc="white", ec=PLUM, lw=0.75, zorder=5))
+    ax.add_patch(Rectangle((cx - 1.55 * s, cy + 0.12 * s), 1.0 * s, 0.35 * s, fc=PLUM, ec="none", zorder=5))
+
+
+def _draw_amb_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
+    """Minimal vector ambulance icon (teal accent)."""
+    ax.add_patch(Rectangle((cx - 1.9 * s, cy - 0.35 * s), 2.65 * s, 1.15 * s, fc=TEAL_LT, ec=TEAL, lw=0.75, zorder=4))
+    ax.add_patch(Rectangle((cx + 0.75 * s, cy - 0.35 * s), 1.05 * s, 0.88 * s, fc=TEAL_LT, ec=TEAL, lw=0.75, zorder=4))
+    ax.add_patch(Rectangle((cx + 0.98 * s, cy + 0.08 * s), 0.60 * s, 0.34 * s, fc="white", ec=TEAL, lw=0.5, zorder=5))
+    # cross
+    ax.plot([cx - 0.58 * s, cx - 0.58 * s], [cy - 0.05 * s, cy + 0.50 * s], color=TEAL, lw=1.1, zorder=5)
+    ax.plot([cx - 0.88 * s, cx - 0.28 * s], [cy + 0.22 * s, cy + 0.22 * s], color=TEAL, lw=1.1, zorder=5)
+    for xw in (cx - 1.15 * s, cx + 1.15 * s):
+        ax.add_patch(Circle((xw, cy - 0.42 * s), 0.30 * s, fc="white", ec=TEAL, lw=0.75, zorder=5))
+
+
+def _draw_check_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
+    """Minimal vector clear-checkmark circle icon."""
+    ax.add_patch(Circle((cx, cy + 0.1 * s), 0.92 * s, fc="white", ec=MUTED, lw=0.75, zorder=4))
+    ax.plot([cx - 0.42 * s, cx - 0.08 * s, cx + 0.46 * s], [cy + 0.10 * s, cy - 0.25 * s, cy + 0.42 * s], color=INK, lw=0.95, zorder=5)
 
 
 def make_fig1() -> None:
-    """Main Fig. 1 (a-d): How one medical call delays the next fire response in San Francisco."""
+    """Main Fig. 1 (a-d): Overlapping-call timeline, dot-whiskers + embedded numeric table,
+    threshold profile, and sensitivity forest plot (plum / deep-teal editorial layout)."""
     set_science_rc()
     df_na = pd.read_csv(RES / "sf_next_alarm_full.csv")
     df_cdf = pd.read_csv(RES / "sf_next_alarm_cdf.csv")
 
-    fig = plt.figure(figsize=(7.2, 6.2))
+    fig = plt.figure(figsize=(7.3, 6.85))
+    editorial_header(fig, 0.020, 0.958, "a", "Two overlapping calls in the same fire district",
+                     right_text="San Francisco  ·  44 districts  ·  2024–25", right_x=0.980)
 
-    # --- Panel a: Shared-clock two-call timeline schematic ---
-    ax_a = fig.add_axes([0.04, 0.72, 0.92, 0.23])
-    ax_a.set(xlim=(0, 100), ylim=(0, 10))
+    # --- Panel a: Two-track timeline with icons ---
+    ax_a = fig.add_axes([0.020, 0.770, 0.960, 0.175])
+    ax_a.set(xlim=(0, 100), ylim=(0, 10.5))
     ax_a.axis("off")
-    ax_a.text(0.0, 1.00, "a", transform=ax_a.transAxes, fontsize=8.4, fontweight="regular", color=INK, va="bottom")
-    ax_a.text(0.025, 1.00, "Same-district timeline of two overlapping calls (San Francisco, 44 districts)", transform=ax_a.transAxes, fontsize=6.8, fontweight="regular", color=INK, va="bottom")
 
-    # Shared clock axis
-    ax_a.plot([17, 96], [1.4, 1.4], color=INK, lw=0.75)
-    for tx, tlbl in [(19, "Call 1 received"), (34, "Engine arrives"), (64, "Ambulance arrives"), (84, "Engine clears")]:
-        ax_a.plot([tx, tx], [1.15, 1.65], color=INK, lw=0.75)
-        ax_a.text(tx, 0.65, tlbl, ha="center", va="center", fontsize=5.2, color=MUTED)
-    ax_a.text(96.5, 1.4, "Time", ha="left", va="center", fontsize=5.2, color=INK)
-
-    # Track 1: Usual first-due engine on Call 1 (medical)
-    ax_a.text(1.5, 7.6, "Call 1\n(medical call)", ha="left", va="center", fontsize=5.7, color=INK)
-    # Pre-ambulance bar
-    ax_a.add_patch(FancyBboxPatch((34, 6.8), 29.8, 1.55, boxstyle="round,pad=0.05,rounding_size=0.2", fc=VERMILION, alpha=0.88, ec="white", lw=0.6))
-    ax_a.text(48.9, 7.58, "Waiting for ambulance", ha="center", va="center", fontsize=5.2, color="white")
-    # Post-ambulance bar
-    ax_a.add_patch(FancyBboxPatch((64.2, 6.8), 19.6, 1.55, boxstyle="round,pad=0.05,rounding_size=0.2", fc=AMBER, alpha=0.85, ec="white", lw=0.6))
-    ax_a.text(74.0, 7.58, "Post-arrival task", ha="center", va="center", fontsize=5.2, color="white")
-    # En route bar
-    ax_a.add_patch(FancyBboxPatch((19, 7.05), 14.8, 1.05, boxstyle="round,pad=0.04,rounding_size=0.15", fc=PARCHMENT, ec=SLATE, lw=0.5))
-    ax_a.text(26.4, 7.58, "En route", ha="center", va="center", fontsize=4.8, color=MUTED)
-    # Free after clear
-    ax_a.plot([84.2, 95], [7.58, 7.58], color=TEAL, lw=1.2, ls="--")
-    ax_a.text(89.6, 8.2, "Available", ha="center", va="bottom", fontsize=4.8, color=TEAL)
-
-    # Track 2: New non-medical alarm arriving pre- vs post-ambulance
-    ax_a.text(1.5, 4.1, "Call 2\n(next fire alarm)", ha="left", va="center", fontsize=5.7, color=INK)
-    # Pre-ambulance Call 2 marker
-    ax_a.plot([49, 49], [1.4, 6.7], color=VERMILION, lw=0.8, ls=":")
-    ax_a.scatter([49], [4.1], s=42, color=VERMILION, ec="white", lw=0.6, zorder=5)
-    ax_a.add_patch(FancyBboxPatch((37.5, 2.75), 23.0, 0.98, boxstyle="round,pad=0.04,rounding_size=0.15", fc=VERM_LT, ec=VERMILION, lw=0.5))
-    ax_a.text(49.0, 3.24, "Pre-amb.: substitute +56 pp", ha="center", va="center", fontsize=4.7, color=VERMILION)
-
-    # Post-ambulance Call 2 marker
-    ax_a.plot([74, 74], [1.4, 6.7], color=AMBER, lw=0.8, ls=":")
-    ax_a.scatter([74], [4.1], s=42, color=AMBER, ec="white", lw=0.6, zorder=5)
-    ax_a.add_patch(FancyBboxPatch((62.8, 2.75), 22.4, 0.98, boxstyle="round,pad=0.04,rounding_size=0.15", fc=AMBER_LT, ec=AMBER, lw=0.5))
-    ax_a.text(74.0, 3.24, "Post-amb.: substitute +34 pp", ha="center", va="center", fontsize=4.7, color="#8C5619")
-
-    # Small annotation connecting to primary contrast
-    ax_a.annotate("", xy=(51.2, 5.25), xytext=(71.8, 5.25), arrowprops=dict(arrowstyle="<|-|>", lw=0.7, color=MIDNIGHT))
-    ax_a.text(61.5, 5.65, "Pre minus post difference: +22.3 pp substitute, +24.7 s, +8.3 pp >6 min", ha="center", va="bottom", fontsize=4.9, color=MIDNIGHT)
-
-    # --- Panel b: Three-outcome side-by-side cohort replication (2024-25 & 2022-23) ---
-    outcomes = [
-        ("other", "Substitute engine (+pp)", (-14, 72)),
-        ("secs", "Mean response delay (+s)", (-14, 79)),
-        ("gt6", "Exceeds 6 min (+pp)", (-5.5, 27)),
+    # Top milestone row
+    milestones = [
+        (17.5, "Call received", "alarm", 13.8),
+        (34.0, "Engine arrives", "engine", 29.8),
+        (64.5, "Ambulance arrives", "amb", 59.8),
+        (88.5, "Engine clears", "check", 85.4),
     ]
-    exp_order = [("pre", "Pre-amb."), ("post", "Post-amb."), ("pre_minus_post", "Pre minus post"), ("earlier", "1 h earlier\n(placebo)")]
-    for idx, (oc, xlab, xlim) in enumerate(outcomes):
-        ax = fig.add_axes([0.115 + idx * 0.295, 0.405, 0.235, 0.245])
-        if idx == 0:
-            ptag(ax, "b", xlab, x_off=-0.46, y_off=1.055)
+    for mx, mlbl, kind, ix in milestones:
+        if kind == "alarm":
+            _draw_alarm_icon(ax_a, ix, 8.75, s=0.92)
+            ax_a.text(ix + 1.8, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
+        elif kind == "engine":
+            _draw_engine_icon(ax_a, ix, 8.65, s=0.98)
+            ax_a.text(ix + 2.5, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
+        elif kind == "amb":
+            _draw_amb_icon(ax_a, ix, 8.65, s=0.98)
+            ax_a.text(ix + 2.5, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
         else:
-            ax.set_title(xlab, loc="left", pad=4.0, fontsize=6.6, fontweight="regular", color=INK)
-        ax.axhspan(1.55, 2.45, color=VERM_LT, alpha=0.45, zorder=0)
-        ax.axvline(0, color=MUTED, ls="--", lw=0.55)
-        for yi, (ek, elbl) in enumerate(exp_order):
-            for c_nm, dy, mk, col, lbl in [
-                ("fwd_2024_2025", -0.15, "o", VERMILION, "2024–2025 (n = 64,489)"),
-                ("rev_2022_2023", +0.15, "s", TEAL, "2022–2023 (n = 57,457)"),
+            _draw_check_icon(ax_a, ix, 8.65, s=0.92)
+            ax_a.text(ix + 1.5, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
+
+    # Left labels
+    ax_a.text(0.5, 6.45, "Call 1   Medical", fontsize=6.3, color=INK, va="center", ha="left")
+    ax_a.text(0.5, 5.20, "Usual first-due engine", fontsize=5.8, color=MUTED, va="center", ha="left")
+    ax_a.text(0.5, 3.30, "Call 2   Fire alarm", fontsize=6.3, color=INK, va="center", ha="left")
+    ax_a.text(0.5, 2.05, "Next nonmedical call", fontsize=5.8, color=MUTED, va="center", ha="left")
+
+    # Track 1 bars
+    segs = [
+        (17.5, 16.5, "#EFEFEF", "#C9CFD6", "En route", MUTED, 0.0),
+        (34.0, 30.5, PLUM_LT, PLUM, "Waiting on scene for ambulance", PLUM, 0.30),
+        (64.5, 24.0, TEAL_LT, TEAL, "Post-arrival work on scene", TEAL, 0.30),
+        (88.5, 11.0, "#EFEFEF", "#C9CFD6", "Available", MUTED, 0.0),
+    ]
+    for sx, sw, fc, sc, lbl, tc, bot_h in segs:
+        ax_a.add_patch(Rectangle((sx, 5.05), sw, 1.95, fc=fc, ec="white", lw=1.0, zorder=2))
+        if bot_h > 0:
+            ax_a.add_patch(Rectangle((sx, 5.05), sw, bot_h, fc=sc, ec="none", zorder=3))
+        ax_a.text(sx + sw * 0.5, 6.08, lbl, fontsize=5.8, color=tc, ha="center", va="center", zorder=4)
+
+    # Vertical hairline dividers across timeline
+    for vx in (17.5, 34.0, 64.5, 88.5):
+        ax_a.plot([vx, vx], [0.55, 7.20], color="#8E96A0", lw=0.55, zorder=1)
+
+    # Track 2 callout numbers
+    ax_a.text(25.75, 2.85, "Change in substitute\ndispatch", fontsize=5.5, color=MUTED, ha="center", va="center")
+    pre_sub = float(df_na[(df_na["cohort"] == "fwd_2024_2025") & (df_na["spec"] == "all") & (df_na["outcome"] == "other") & (df_na["exposure"] == "pre")]["b"].iloc[0])
+    post_sub = float(df_na[(df_na["cohort"] == "fwd_2024_2025") & (df_na["spec"] == "all") & (df_na["outcome"] == "other") & (df_na["exposure"] == "post")]["b"].iloc[0])
+
+    ax_a.plot([49.25, 49.25], [4.15, 5.02], color=PLUM, lw=0.8, ls=":")
+    ax_a.plot([49.25, 49.25], [1.05, 1.85], color=PLUM, lw=0.8, ls=":")
+    ax_a.text(49.25, 3.65, "Before ambulance arrival", fontsize=5.6, color=PLUM, ha="center", va="center")
+    ax_a.text(49.25, 2.35, f"+{pre_sub:.1f} pp", fontsize=7.6, color=PLUM, ha="center", va="center")
+
+    ax_a.text(64.5, 2.90, "or", fontsize=5.8, color=INK, style="italic", ha="center", va="center",
+              bbox=dict(fc="white", ec="none", pad=1.5))
+
+    ax_a.plot([76.5, 76.5], [4.15, 5.02], color=TEAL, lw=0.8, ls=":")
+    ax_a.plot([76.5, 76.5], [1.05, 1.85], color=TEAL, lw=0.8, ls=":")
+    ax_a.text(76.5, 3.65, "After ambulance arrival", fontsize=5.6, color=TEAL, ha="center", va="center")
+    ax_a.text(76.5, 2.35, f"+{post_sub:.1f} pp", fontsize=7.6, color=TEAL, ha="center", va="center")
+
+    # Bottom time axis arrow + connecting dots
+    ax_a.plot([17.5, 48.2], [0.95, 0.95], color=MUTED, lw=0.75)
+    ax_a.annotate("", xy=(75.5, 0.95), xytext=(50.3, 0.95),
+                  arrowprops=dict(arrowstyle="<->", lw=0.85, color=INK, shrinkA=0, shrinkB=0))
+    ax_a.annotate("", xy=(95.8, 0.95), xytext=(77.5, 0.95),
+                  arrowprops=dict(arrowstyle="-|>", lw=0.75, color=MUTED, mutation_scale=8, shrinkA=0, shrinkB=0))
+    ax_a.scatter([49.25], [0.95], s=26, color=PLUM, ec="white", lw=0.5, zorder=5)
+    ax_a.scatter([76.5], [0.95], s=26, color=TEAL, ec="white", lw=0.5, zorder=5)
+    ax_a.text(96.6, 0.95, "Time", fontsize=5.9, color=MUTED, ha="left", va="center")
+
+    hrule(fig, 0.757, 0.020, 0.980)
+
+    # --- Panel b: Three vertical dot-whisker panels + embedded numeric table ---
+    editorial_header(fig, 0.020, 0.720, "b", "Adjusted differences by alarm timing")
+    # Inline legend right of title
+    fig.add_artist(Line2D([0.435], [0.726], marker="D", ms=4.2, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.448, 0.722, "2024–25 primary  (n = 64,489)", fontsize=6.1, color=PLUM, ha="left", va="baseline")
+    fig.add_artist(Line2D([0.708], [0.726], marker="o", ms=4.2, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.721, 0.722, "2022–23 replication  (n = 57,457)", fontsize=6.1, color=TEAL, ha="left", va="baseline")
+
+    outcomes = [
+        ("other", "Substitute engine (pp)", (-10, 71), [0, 20, 40, 60]),
+        ("secs", "Mean response time (s)", (-14, 71), [0, 20, 40, 60]),
+        ("gt6", "Arrivals over 6 min (pp)", (-5.5, 24.5), [0, 5, 10, 15, 20]),
+    ]
+    exp_order = [("pre", "Before"), ("post", "After"), ("pre_minus_post", "Difference"), ("earlier", "Placebo")]
+
+    for idx, (oc, title_b, ylim_b, yticks_b) in enumerate(outcomes):
+        ax_x0 = 0.052 + idx * 0.328
+        ax_w = 0.270
+        ax = fig.add_axes([ax_x0, 0.455, ax_w, 0.212])
+        ax.set_title(title_b, fontsize=6.6, color=INK, pad=6.5, fontweight="regular")
+        ax.axvspan(1.55, 2.45, color=PLUM_LT, alpha=0.55, zorder=0)
+        ax.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+        ax.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0, pad=2.5, labelsize=5.9, colors=MUTED)
+        ax.tick_params(axis="x", length=0, pad=4.0, labelsize=5.8, colors=INK)
+
+        table_rows: dict[str, list[str]] = {"fwd_2024_2025": [], "rev_2022_2023": []}
+        for xi, (ek, _) in enumerate(exp_order):
+            for c_nm, dx, mk, col in [
+                ("fwd_2024_2025", -0.14, "D", PLUM),
+                ("rev_2022_2023", +0.14, "o", TEAL),
             ]:
                 sub = df_na[(df_na["cohort"] == c_nm) & (df_na["spec"] == "all") & (df_na["outcome"] == oc) & (df_na["exposure"] == ek)]
-                if len(sub) == 0:
-                    continue
                 r = sub.iloc[0]
                 b = float(r["b"])
                 lo, hi = float(r["lo95_twoway"]), float(r["hi95_twoway"])
-                ax.errorbar(b, yi + dy, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.8, color=col,
-                            mfc="white" if ek == "earlier" else col, ecolor=col, elinewidth=1.0, capsize=1.9,
-                            label=lbl if (idx == 0 and yi == 0) else "", zorder=4)
-                if ek == "pre_minus_post":
-                    pad_x = (xlim[1] - xlim[0]) * 0.025
-                    ax.text(hi + pad_x, yi + dy, f"{b:+.1f}", va="center", ha="left", fontsize=4.5, color=col, zorder=5)
-                elif ek == "earlier" and oc == "other":
-                    pad_x = (xlim[1] - xlim[0]) * 0.022
-                    ax.text(lo - pad_x, yi + dy, f"{b:+.1f}", va="center", ha="right", fontsize=4.2, color=col, zorder=5)
-        ax.set_yticks(range(len(exp_order)), [e[1] for e in exp_order] if idx == 0 else [], fontsize=5.5)
-        ax.invert_yaxis()
-        ax.set(xlim=xlim, ylim=(3.55, -0.55))
-        ax.grid(axis="x", color=GUIDE, lw=0.45, zorder=0)
-        if idx == 0:
-            ax.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=0.92, fontsize=4.4,
-                      loc="lower right", handletextpad=0.2, borderpad=0.2)
-        if idx == 2:
-            ax.text(0.97, 0.05, "Bars: two-way\n(day + district)\n95% CIs", transform=ax.transAxes,
-                    ha="right", va="bottom", fontsize=4.4, color=MUTED)
+                ax.errorbar(xi + dx, b, yerr=[[b - lo], [hi - b]], fmt=mk, ms=4.0 if mk == "o" else 3.8,
+                            color=col, mfc="white" if ek == "earlier" else col, ecolor=col,
+                            elinewidth=1.05, capsize=2.1, capthick=0.95, zorder=4,
+                            markeredgewidth=0.95 if ek == "earlier" else 0.4)
+                table_rows[c_nm].append(fmt_minus(f"{b:+.1f}"))
 
-    # --- Panel c: Full 4-to-12-minute exceedance profile (Pre minus Post) ---
-    ax_c = fig.add_axes([0.095, 0.085, 0.39, 0.235])
-    ptag(ax_c, "c", "Threshold profile: pre minus post (4 to 12 min)", x_off=-0.16, y_off=1.055)
+        ax.set_xticks(range(len(exp_order)), [e[1] for e in exp_order])
+        ax.set_yticks(yticks_b)
+        ax.set(xlim=(-0.55, 3.55), ylim=ylim_b)
+
+        # Embedded crisp 2-row numeric table underneath each subplot
+        for r_i, (c_nm, mk, col) in enumerate([("fwd_2024_2025", "D", PLUM), ("rev_2022_2023", "o", TEAL)]):
+            ty = 0.415 - r_i * 0.022
+            fig.add_artist(Line2D([ax_x0 + 0.002], [ty + 0.004], marker=mk, ms=3.0, color=col, ls="none", transform=fig.transFigure))
+            for xi, val_txt in enumerate(table_rows[c_nm]):
+                fx = ax_x0 + ((xi + 0.55) / 4.10) * ax_w
+                fig.text(fx, ty, val_txt, fontsize=5.6, color=col, ha="center", va="baseline")
+
+    fig.text(0.020, 0.354,
+             "Before and after refer to ambulance arrival. Difference = before − after. The placebo uses engine status one hour earlier.",
+             fontsize=5.6, color=MUTED, ha="left", va="baseline")
+    fig.text(0.020, 0.335,
+             "Error bars and bands in b–d show 95% confidence intervals with two-way clustering by day and district.",
+             fontsize=5.6, color=MUTED, ha="left", va="baseline")
+
+    hrule(fig, 0.312, 0.020, 0.980)
+
+    # --- Panel c: Response-time thresholds (4 to 12 min) ---
+    editorial_header(fig, 0.020, 0.275, "c", "Response-time thresholds")
+    ax_c = fig.add_axes([0.072, 0.068, 0.405, 0.175])
     thrs = [4, 5, 6, 7, 8, 9, 10, 12]
-    ax_c.axhline(0, color=MUTED, ls="--", lw=0.55)
+    ax_c.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    ax_c.axvline(8, color=SLATE, ls=":", lw=0.75, zorder=1)
+    ax_c.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    val8: dict[str, float] = {}
     for c_nm, col, mk, lbl in [
-        ("fwd_2024_2025", VERMILION, "o", "2024–2025 cohort"),
-        ("rev_2022_2023", TEAL, "s", "2022–2023 replication"),
+        ("fwd_2024_2025", PLUM, "D", "2024–25"),
+        ("rev_2022_2023", TEAL, "o", "2022–23"),
     ]:
         bs, los, his = [], [], []
         for t in thrs:
@@ -266,374 +447,577 @@ def make_fig1() -> None:
             bs.append(float(r["b"]))
             los.append(float(r["lo95_twoway"]))
             his.append(float(r["hi95_twoway"]))
-        ax_c.fill_between(thrs, los, his, color=col, alpha=0.13, lw=0)
-        ax_c.plot(thrs, bs, f"-{mk}", ms=3.1, lw=1.05, color=col, mec="white", mew=0.35, label=lbl, zorder=4)
-    ax_c.annotate("8 min:\n+0.8 pp (24–25)\n+7.9 pp (22–23)", xy=(8, 0.8), xytext=(8.65, -4.6),
-                  fontsize=4.5, color=MUTED, arrowprops=dict(arrowstyle="->", lw=0.55, color=SLATE))
-    ax_c.set_xticks(thrs)
-    ax_c.set(xlim=(3.7, 12.3), ylim=(-6.2, 17.5), xlabel="Response-time threshold (min)", ylabel="Pre minus post (pp)")
-    ax_c.grid(axis="y", color=GUIDE, lw=0.45)
-    ax_c.legend(frameon=False, fontsize=4.9, loc="upper right", handletextpad=0.3)
+            if t == 8:
+                val8[c_nm] = float(r["b"])
+        ax_c.fill_between(thrs, los, his, color=col, alpha=0.14, lw=0, zorder=2)
+        ax_c.plot(thrs, bs, f"-{mk}", ms=3.5, lw=1.15, color=col, mec="white", mew=0.4, zorder=4)
+    # Clean "At 8 min" callout table in upper-right blank area
+    ax_c.text(0.79, 0.94, "At 8 min", transform=ax_c.transAxes, fontsize=5.8, color=INK, ha="center", va="top")
+    ax_c.scatter([9.2], [13.2], s=14, marker="D", color=PLUM, zorder=5)
+    ax_c.text(9.45, 13.2, "2024–25", fontsize=5.5, color=PLUM, va="center", ha="left")
+    ax_c.text(12.2, 13.2, fmt_minus(f"{val8['fwd_2024_2025']:+.1f} pp"), fontsize=5.5, color=PLUM, va="center", ha="right")
+    ax_c.scatter([9.2], [10.6], s=14, marker="o", color=TEAL, zorder=5)
+    ax_c.text(9.45, 10.6, "2022–23", fontsize=5.5, color=TEAL, va="center", ha="left")
+    ax_c.text(12.2, 10.6, fmt_minus(f"{val8['rev_2022_2023']:+.1f} pp"), fontsize=5.5, color=TEAL, va="center", ha="right")
 
-    # --- Panel d: Specification & subgroup robustness strip (gt6, pre minus post) ---
-    ax_d = fig.add_axes([0.625, 0.085, 0.34, 0.235])
-    ptag(ax_d, "d", "Specification checks: exceeds 6 min (pp)", x_off=-0.34, y_off=1.055)
+    ax_c.set_xticks(thrs)
+    ax_c.set_yticks([0, 5, 10, 15])
+    ax_c.spines["left"].set_visible(False)
+    ax_c.tick_params(axis="y", length=0, pad=3)
+    ax_c.set(xlim=(3.7, 12.35), ylim=(-3.6, 17.5), xlabel="Response-time threshold (min)", ylabel="Before − after (pp)")
+
+    # --- Panel d: Sensitivity of the six-minute contrast ---
+    editorial_header(fig, 0.518, 0.275, "d", "Sensitivity of the six-minute contrast")
+    ax_d = fig.add_axes([0.695, 0.068, 0.230, 0.175])
     specs_d = [
-        ("fwd_2024_2025", "all", "2024–2025 baseline", VERMILION, "o"),
-        ("fwd_2024_2025", "area_month", "District x month FE", VERMILION, "o"),
-        ("fwd_2024_2025", "lag120s", "2 min earlier status", VERMILION, "o"),
-        ("fwd_2024_2025", "engine_truck", "Engine or truck first", VERMILION, "o"),
-        ("fwd_2024_2025", "2024", "2024 only", MIDNIGHT, "^"),
-        ("fwd_2024_2025", "2025", "2025 only", MIDNIGHT, "^"),
-        ("rev_2022_2023", "all", "2022–2023 replication", TEAL, "s"),
-        ("rev_2022_2023", "2022", "2022 only", TEAL, "s"),
-        ("rev_2022_2023", "2023", "2023 only", TEAL, "s"),
+        ("fwd_2024_2025", "all", "2024–25 primary", PLUM, "D", True),
+        ("fwd_2024_2025", "area_month", "District × month FE", PLUM, "D", False),
+        ("fwd_2024_2025", "lag120s", "Status 2 min earlier", PLUM, "D", False),
+        ("fwd_2024_2025", "engine_truck", "Engine or truck first", PLUM, "D", False),
+        ("fwd_2024_2025", "2024", "2024 only", PLUM, "D", False),
+        ("fwd_2024_2025", "2025", "2025 only", PLUM, "D", False),
+        ("rev_2022_2023", "all", "2022–23 replication", TEAL, "o", True),
+        ("rev_2022_2023", "2022", "2022 only", TEAL, "o", False),
+        ("rev_2022_2023", "2023", "2023 only", TEAL, "o", False),
     ]
-    ax_d.axhspan(-0.45, 0.45, color=VERM_LT, alpha=0.5, zorder=0)
-    ax_d.axhspan(5.55, 6.45, color=TEAL_LT, alpha=0.5, zorder=0)
-    ax_d.axvline(0, color=MUTED, ls="--", lw=0.55)
-    for yi, (c_nm, sp, lbl, col, mk) in enumerate(specs_d):
+    ax_d.axhspan(-0.46, 0.46, color=PLUM_LT, alpha=0.80, zorder=0, clip_on=False)
+    ax_d.axhspan(5.54, 6.46, color=TEAL_LT, alpha=0.85, zorder=0, clip_on=False)
+    # Extend subtle row highlight behind left labels and right value column
+    for row_i, bg_c in [(0, PLUM_LT), (6, TEAL_LT)]:
+        y_frac = (len(specs_d) - 1 - row_i) / (len(specs_d) - 0.1)
+        ax_d.add_patch(Rectangle((-0.78, row_i - 0.46), 0.78, 0.92, transform=ax_d.get_yaxis_transform(),
+                                 fc=bg_c, ec="none", alpha=0.75, clip_on=False, zorder=0))
+        ax_d.add_patch(Rectangle((1.00, row_i - 0.46), 0.23, 0.92, transform=ax_d.get_yaxis_transform(),
+                                 fc=bg_c, ec="none", alpha=0.75, clip_on=False, zorder=0))
+    ax_d.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    for yi, (c_nm, sp, lbl, col, mk, hi_row) in enumerate(specs_d):
         r = df_na[(df_na["cohort"] == c_nm) & (df_na["spec"] == sp) & (df_na["outcome"] == "gt6") & (df_na["exposure"] == "pre_minus_post")].iloc[0]
         b, lo, hi = float(r["b"]), float(r["lo95_twoway"]), float(r["hi95_twoway"])
-        ax_d.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.4, color=col, ecolor=col, elinewidth=0.9, capsize=1.7, zorder=4)
-        ax_d.text(hi + 0.65, yi, f"{b:+.1f}", va="center", ha="left", fontsize=4.6, color=col)
-    ax_d.set_yticks(range(len(specs_d)), [x[2] for x in specs_d], fontsize=5.0)
+        ax_d.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.3, color=col,
+                      ecolor=col, elinewidth=0.95, capsize=1.8, capthick=0.85, zorder=4)
+        ax_d.text(-0.75, yi, lbl, transform=ax_d.get_yaxis_transform(), va="center", ha="left",
+                  fontsize=5.6, color=col if hi_row else INK)
+        ax_d.text(1.21, yi, fmt_minus(f"{b:+.1f}"), transform=ax_d.get_yaxis_transform(), va="center", ha="right",
+                  fontsize=5.6, color=col)
+    ax_d.set_yticks([])
+    ax_d.set_xticks([0, 5, 10, 15, 20])
     ax_d.invert_yaxis()
-    ax_d.set(xlim=(-2.5, 27.0), ylim=(len(specs_d) - 0.35, -0.65), xlabel="Pre minus post, >6 min (pp)")
-    ax_d.grid(axis="x", color=GUIDE, lw=0.45)
+    ax_d.spines["left"].set_visible(False)
+    ax_d.set(xlim=(-1.5, 23.0), ylim=(len(specs_d) - 0.4, -0.6), xlabel="Before − after (pp)")
 
     save_fig(fig, "Fig1_NextAlarm_Conflict")
 
 
 def make_fig2() -> None:
-    """Main Fig. 2 (a-d): Empirical boundary at the hospital end, co-dispatch gap, and 6-city association."""
+    """Main Fig. 2 (a-d): Turnaround lollipop + dual forest, clearance bars, 13-lag pooled curve,
+    and 6-city forest table (plum / deep-teal editorial layout)."""
     set_science_rc()
     df_ps = pd.read_csv(RES / "sf_prior_stock_verified.csv")
     df_er = pd.read_csv(RES / "sf_early_release_allunits.csv")
     df_6p = pd.read_csv(RES / "six_city_pooled_13lag.csv")
     df_6c = pd.read_csv(RES / "six_city_13lag_full.csv")
-    edm = json.loads((RES / "edmonton_benchmark_verified.json").read_text())
-    mc = json.loads((ORIG_RES / "fig_microdata_cache.json").read_text())
 
-    fig = plt.figure(figsize=(7.2, 5.45))
+    fig = plt.figure(figsize=(7.3, 5.45))
 
-    # --- Panel a: Pre-alarm hospital turnaround stock (strong amb delay vs NULL direct fire jump) ---
-    ax_a1 = fig.add_axes([0.13, 0.60, 0.165, 0.31])
-    ptag(ax_a1, "a", "Ambulance delay", x_off=-0.62, y_off=1.06)
-    ax_a2 = fig.add_axes([0.325, 0.60, 0.195, 0.31])
-    ax_a2.set_title("Citywide fire >6 min", loc="left", pad=4.0, fontsize=6.6, fontweight="regular", color=INK)
+    # --- Panel a: Dual lollipop (ambulance delay) + dual forest (fire >6 min) ---
+    editorial_header(fig, 0.020, 0.945, "a", "Hospital turnaround before each alarm")
+    fig.text(0.050, 0.908, "San Francisco  ·  Change per additional ambulance in turnaround", fontsize=6.1, color=MUTED)
 
+    fig.text(0.048, 0.870, "Elapsed", fontsize=5.8, color=MUTED, ha="left")
+    fig.text(0.118, 0.870, "Ambulance delay (s)", fontsize=6.2, color=INK, ha="left")
+    fig.text(0.315, 0.870, "Citywide fire >6 min (pp)", fontsize=6.2, color=INK, ha="left")
+
+    ax_a1 = fig.add_axes([0.110, 0.610, 0.145, 0.240])
+    ax_a2 = fig.add_axes([0.295, 0.610, 0.145, 0.240])
     clocks = [0, 30, 45]
-    clbls = ["Any (>0 min)", "Elapsed >30 min", "Elapsed >45 min"]
-    for ydiv in (0.5, 1.5):
-        ax_a1.axhline(ydiv, color=GUIDE, lw=0.65, zorder=0)
-        ax_a2.axhline(ydiv, color=GUIDE, lw=0.65, zorder=0)
-    ax_a1.axvline(0, color=MUTED, ls="--", lw=0.55)
-    ax_a2.axvline(0, color=MUTED, ls="--", lw=0.55)
+    clbls = ["Any (>0 min)", ">30 min", ">45 min"]
+
+    for ax in (ax_a1, ax_a2):
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0, pad=3)
+        for yd in (0.5, 1.5):
+            ax.axhline(yd, color=RULE, lw=0.60, zorder=0)
+    # Continuous subtle dividers spanning label + both mini-axes
+    for yi_div in (0.5, 1.5):
+        ax_a1.plot([-0.68, 2.38], [yi_div, yi_div], transform=ax_a1.get_yaxis_transform(), color=RULE, lw=0.6, clip_on=False, zorder=0)
+
+    ax_a1.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    ax_a2.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+
     for yi, (ck, cl) in enumerate(zip(clocks, clbls)):
         ra = df_ps[(df_ps["scope"] == "ambulance") & (df_ps["outcome"] == "secs") & (df_ps["clock_min"] == ck)].iloc[0]
-        ax_a1.errorbar(ra["b"], yi, xerr=[[ra["b"] - ra["lo95_twoway"]], [ra["hi95_twoway"] - ra["b"]]],
-                       fmt="o", ms=4.0, color=AMBER, ecolor=AMBER, elinewidth=1.1, capsize=2.0)
-        ax_a1.text(ra["hi95_twoway"] + 0.3, yi, f"+{ra['b']:.1f} s", va="center", fontsize=4.8, color=AMBER)
+        b, lo, hi = float(ra["b"]), float(ra["lo95_twoway"]), float(ra["hi95_twoway"])
+        # Soft lollipop bar + dot + CI whisker
+        ax_a1.barh(yi, b, height=0.22, color=PLUM_LT, edgecolor="white", linewidth=0.35, zorder=2, gid="databar")
+        ax_a1.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt="o", ms=3.8, color=PLUM, ecolor=PLUM,
+                       elinewidth=0.95, capsize=0, zorder=4)
+        ax_a1.text(10.0, yi, f"+{b:.1f}", va="center", ha="left", fontsize=5.8, color=PLUM)
 
         re = df_ps[(df_ps["scope"] == "engine") & (df_ps["outcome"] == "late") & (df_ps["clock_min"] == ck)].iloc[0]
         rf = df_ps[(df_ps["scope"] == "all_fire_units") & (df_ps["outcome"] == "late") & (df_ps["clock_min"] == ck)].iloc[0]
-        ax_a2.errorbar(re["b"], yi - 0.14, xerr=[[re["b"] - re["lo95_twoway"]], [re["hi95_twoway"] - re["b"]]],
-                       fmt="o", ms=3.5, color=VERMILION, ecolor=VERMILION, elinewidth=1.0, capsize=1.8, label="Engine only" if yi == 0 else "")
-        ax_a2.errorbar(rf["b"], yi + 0.14, xerr=[[rf["b"] - rf["lo95_twoway"]], [rf["hi95_twoway"] - rf["b"]]],
-                       fmt="s", ms=3.2, color=MIDNIGHT, ecolor=MIDNIGHT, elinewidth=0.95, capsize=1.7, label="All fire units" if yi == 0 else "")
-        ax_a2.text(0.365, yi - 0.14, f"{float(re['b']):+.2f}", va="center", ha="right", fontsize=4.4, color=VERMILION)
-        ax_a2.text(0.365, yi + 0.14, f"{float(rf['b']):+.2f}", va="center", ha="right", fontsize=4.4, color=MIDNIGHT)
-    ax_a1.set_yticks(range(3), clbls, fontsize=5.3)
+        ax_a2.errorbar(float(re["b"]), yi - 0.17, xerr=[[float(re["b"]) - float(re["lo95_twoway"])], [float(re["hi95_twoway"]) - float(re["b"])]],
+                       fmt="o", ms=3.4, color=TEAL, ecolor=TEAL, elinewidth=0.95, capsize=0, zorder=4)
+        ax_a2.errorbar(float(rf["b"]), yi + 0.17, xerr=[[float(rf["b"]) - float(rf["lo95_twoway"])], [float(rf["hi95_twoway"]) - float(rf["b"])]],
+                       fmt="s", ms=3.2, color=PLUM_DARK, mfc="white", ecolor=PLUM_DARK, elinewidth=0.95,
+                       markeredgewidth=0.95, capsize=0, zorder=4)
+        ax_a2.text(0.22, yi - 0.17, fmt_minus(f"{float(re['b']):+.2f}"), va="center", ha="left", fontsize=5.5, color=TEAL)
+        ax_a2.text(0.22, yi + 0.17, fmt_minus(f"{float(rf['b']):+.2f}"), va="center", ha="left", fontsize=5.5, color=PLUM_DARK)
+
+    ax_a1.set_yticks(range(3), clbls, fontsize=5.8, color=INK)
+    ax_a1.set_xticks([0, 2, 4, 6, 8, 10])
     ax_a1.invert_yaxis()
-    ax_a1.set(xlim=(-0.8, 12.8), ylim=(3.15, -0.85), xlabel="Delay per amb. record (s)")
-    ax_a1.grid(axis="x", color=GUIDE, lw=0.45)
+    ax_a1.set(xlim=(-0.2, 10.6), ylim=(2.55, -0.55))
 
-    ax_a2.set_yticks(range(3), [])
+    ax_a2.set_yticks([])
+    ax_a2.set_xticks([-0.3, -0.15, 0, 0.15], ["−0.3", "−0.15", "0", "0.15"])
     ax_a2.invert_yaxis()
-    ax_a2.set(xlim=(-0.42, 0.39), ylim=(3.15, -0.85), xlabel="Shift per amb. record (pp)")
-    ax_a2.grid(axis="x", color=GUIDE, lw=0.45)
-    ax_a2.legend(frameon=False, fontsize=4.5, loc="lower left", ncol=2, columnspacing=0.5, handletextpad=0.2)
-    ax_a2.text(0.97, 0.97, "Null direct\nconcurrent shift", transform=ax_a2.transAxes, ha="right", va="top", fontsize=4.4, color=MUTED)
+    ax_a2.set(xlim=(-0.36, 0.21), ylim=(2.55, -0.55))
 
-    # --- Panel b: SF co-dispatch arrival gap vs early-release fraction (first unit vs all fire units) ---
-    ax_b = fig.add_axes([0.605, 0.60, 0.355, 0.31])
-    ptag(ax_b, "b", "SF early release before ambulance arrival", x_off=-0.16, y_off=1.06)
+    fig.text(0.025, 0.554, "95% CIs clustered by day and district", fontsize=5.6, color=MUTED)
+    fig.add_artist(Line2D([0.295], [0.559], marker="o", ms=3.3, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.306, 0.554, "Engine only", fontsize=5.6, color=INK)
+    fig.add_artist(Line2D([0.398], [0.559], marker="s", ms=3.3, mfc="white", mec=PLUM_DARK, mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.410, 0.554, "All fire units", fontsize=5.6, color=INK)
+    fig.text(0.025, 0.525, "No clear concurrent change in citywide fire responses over six minutes", fontsize=5.6, color=MUTED)
+
+    # --- Panel b: Grouped flat white-edged bars ---
+    editorial_header(fig, 0.518, 0.945, "b", "Clearance before ambulance arrival")
+    fig.text(0.548, 0.908, "San Francisco  ·  161,246 calls with a fire unit on scene first", fontsize=6.1, color=MUTED)
+
+    ax_b = fig.add_axes([0.566, 0.606, 0.408, 0.268])
     br_order = ["0_to_2", "2_to_5", "5_to_10", "10_to_15", "gt_15"]
     br_lbls = ["0–2", "2–5", "5–10", "10–15", ">15"]
     sub_er = df_er.set_index("bracket").loc[br_order]
     x = np.arange(len(br_order))
     w = 0.36
-    ax_b.bar(x - w / 2, sub_er["first_cleared_pct"], width=w, color=VERMILION, alpha=0.88, edgecolor="white", linewidth=0.55, label="First fire unit cleared")
-    ax_b.bar(x + w / 2, sub_er["all_cleared_pct"], width=w, color=MIDNIGHT, alpha=0.84, edgecolor="white", linewidth=0.55, label="All fire units cleared")
+    b1 = ax_b.bar(x - w / 2 - 0.01, sub_er["first_cleared_pct"], width=w, color=PLUM, edgecolor="white", linewidth=0.55, zorder=3)
+    b2 = ax_b.bar(x + w / 2 + 0.01, sub_er["all_cleared_pct"], width=w, color=TEAL, edgecolor="white", linewidth=0.55, zorder=3)
+    for rect in list(b1) + list(b2):
+        rect.set_gid("databar")
     for xi, (fv, av) in enumerate(zip(sub_er["first_cleared_pct"], sub_er["all_cleared_pct"])):
-        ax_b.text(xi - w / 2, fv + 1.1, f"{fv:.1f}", ha="center", va="bottom", fontsize=4.6, color=VERMILION)
-        ax_b.text(xi + w / 2, av + 1.1, f"{av:.1f}", ha="center", va="bottom", fontsize=4.6, color=MIDNIGHT)
-    ax_b.set_xticks(x, br_lbls, fontsize=5.5)
-    ax_b.set(ylim=(0, 58), xlabel="Ambulance minus fire arrival gap (min)", ylabel="Cleared before ambulance (%)")
-    ax_b.grid(axis="y", color=GUIDE, lw=0.45, zorder=0)
-    ax_b.legend(frameon=False, fontsize=4.8, loc="upper left", handletextpad=0.25)
-    ax_b.text(0.03, 0.72, "Overall (n = 161,246):\n5.3% first unit, 4.2% all units\nTask-vs-gap slope: 0.60 min/min",
-              transform=ax_b.transAxes, fontsize=4.5, color=MUTED, va="top")
+        ax_b.text(xi - w / 2 - 0.01, fv + 1.2, f"{fv:.1f}", ha="center", va="bottom", fontsize=5.4, color=PLUM)
+        ax_b.text(xi + w / 2 + 0.01, av + 1.2, f"{av:.1f}", ha="center", va="bottom", fontsize=5.4, color=TEAL)
 
-    # --- Panel c: Complete 13-lag distributed-lag curve (all 13 lags estimated!) ---
-    ax_c = fig.add_axes([0.085, 0.11, 0.415, 0.35])
-    ptag(ax_c, "c", "Six-city distributed-lag association (all 13 lags)", x_off=-0.16, y_off=1.055)
+    ax_b.add_patch(Rectangle((0.025, 0.865), 0.042, 0.048, transform=ax_b.transAxes, fc=PLUM, ec="white", lw=0.4))
+    ax_b.text(0.080, 0.890, "First fire unit cleared   5.3% overall", transform=ax_b.transAxes, fontsize=5.7, color=INK, va="center")
+    ax_b.add_patch(Rectangle((0.025, 0.770), 0.042, 0.048, transform=ax_b.transAxes, fc=TEAL, ec="white", lw=0.4))
+    ax_b.text(0.080, 0.795, "All fire units cleared     4.2% overall", transform=ax_b.transAxes, fontsize=5.7, color=INK, va="center")
+    ax_b.text(0.025, 0.655, "Task time vs. arrival gap slope   0.60 min/min", transform=ax_b.transAxes, fontsize=5.4, color=MUTED, va="center")
+
+    ax_b.set_xticks(x, br_lbls, fontsize=5.9, color=INK)
+    ax_b.set_yticks([0, 10, 20, 30, 40, 50])
+    ax_b.spines["left"].set_visible(False)
+    ax_b.tick_params(axis="y", length=0, pad=3)
+    ax_b.tick_params(axis="x", length=0, pad=4)
+    ax_b.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_b.set(xlim=(-0.55, 4.55), ylim=(0, 57), xlabel="Ambulance arrival minus fire unit arrival (min)", ylabel="Cleared before ambulance (%)")
+
+    hrule(fig, 0.500, 0.020, 0.980)
+
+    # --- Panel c: Complete 13-lag pooled curve ---
+    editorial_header(fig, 0.020, 0.456, "c", "Medical calls and late fire responses in six cities")
+    fig.add_artist(Line2D([0.048, 0.068], [0.418, 0.418], color=PLUM, lw=1.1, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.058], [0.418], marker="o", ms=3.4, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.074, 0.413, "Baseline (hour of week and year × month)", fontsize=5.7, color=INK)
+    fig.add_artist(Rectangle((0.335, 0.411), 0.022, 0.014, fc=PLUM_LT, ec="none", transform=fig.transFigure))
+    fig.text(0.362, 0.413, "Baseline 95% CI", fontsize=5.7, color=INK)
+    fig.add_artist(Line2D([0.048, 0.068], [0.382, 0.382], color=TEAL, lw=1.0, ls="--", transform=fig.transFigure))
+    fig.add_artist(Line2D([0.058], [0.382], marker="s", ms=3.4, mfc="white", mec=TEAL, mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.074, 0.377, "Adjusted for ERA5 weather and US holidays", fontsize=5.7, color=INK)
+
+    ax_c = fig.add_axes([0.074, 0.090, 0.412, 0.268])
     pb = df_6p[df_6p["spec"] == "baseline"].sort_values("lag")
     pw = df_6p[df_6p["spec"] == "weather_holiday"].sort_values("lag")
     lags = pb["lag"].to_numpy()
-    ax_c.axhline(0, color=MUTED, ls="--", lw=0.55)
-    ax_c.axvline(0, color=VERMILION, ls=":", lw=0.65, alpha=0.7)
-    ax_c.fill_between(lags, pb["ci95_low"], pb["ci95_high"], color=MIDNIGHT, alpha=0.14, lw=0)
-    ax_c.plot(lags, pb["beta_re"], "-o", ms=3.2, lw=1.15, color=MIDNIGHT, mec="white", mew=0.35, label="Baseline (hour-of-week + yr x mo)")
-    ax_c.plot(lags, pw["beta_re"], "--s", ms=2.6, lw=0.95, color=TEAL, mec="white", mew=0.25, label="+ERA5 weather & US holidays")
-    ax_c.annotate(f"Lag 0: +{pb.loc[pb['lag']==0, 'beta_re'].iloc[0]:.2f} pp\n(I² = 0%)",
-                  xy=(0, pb.loc[pb["lag"] == 0, "beta_re"].iloc[0]), xytext=(1.2, 0.69),
-                  fontsize=4.9, color=INK, arrowprops=dict(arrowstyle="->", lw=0.6, color=INK))
-    ax_c.set_xticks(lags)
-    ax_c.set(xlim=(-6.4, 6.4), ylim=(-0.42, 0.92), xlabel="Lag relative to medical call surge (h)", ylabel="Fire >6 min shift per s.d. (pp)")
-    ax_c.grid(axis="y", color=GUIDE, lw=0.45)
-    ax_c.legend(frameon=False, fontsize=4.8, loc="lower left", handletextpad=0.3)
+    ax_c.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    ax_c.axvline(0, color=SLATE, ls=":", lw=0.75, zorder=1)
+    ax_c.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_c.fill_between(lags, pb["ci95_low"], pb["ci95_high"], color=PLUM_LT, alpha=0.95, lw=0, zorder=2)
+    ax_c.plot(lags, pb["beta_re"], "-o", ms=3.3, lw=1.15, color=PLUM, mec="white", mew=0.35, zorder=4)
+    ax_c.plot(lags, pw["beta_re"], "--s", ms=3.0, lw=1.0, color=TEAL, mfc="white", mec=TEAL, mew=0.85, zorder=5)
 
-    # --- Panel d: Forest plot across 6 US cities + pooled weather & forward leads ---
-    ax_d = fig.add_axes([0.625, 0.11, 0.345, 0.35])
-    ptag(ax_d, "d", "City lag-0 estimates and pooled checks", x_off=-0.36, y_off=1.055)
+    b0 = float(pb.loc[pb["lag"] == 0, "beta_re"].iloc[0])
+    w0 = float(pw.loc[pw["lag"] == 0, "beta_re"].iloc[0])
+    ax_c.text(0.96, 0.92, "Lag zero   ·   $I^2$ = 0%", transform=ax_c.transAxes, fontsize=5.6, color=MUTED, ha="right", va="top")
+    ax_c.text(0.69, 0.77, "Baseline", transform=ax_c.transAxes, fontsize=5.6, color=PLUM, ha="left", va="top")
+    ax_c.text(0.96, 0.77, f"+{b0:.2f} pp", transform=ax_c.transAxes, fontsize=5.6, color=PLUM, ha="right", va="top")
+    ax_c.text(0.69, 0.64, "Adjusted", transform=ax_c.transAxes, fontsize=5.6, color=TEAL, ha="left", va="top")
+    ax_c.text(0.96, 0.64, f"+{w0:.2f} pp", transform=ax_c.transAxes, fontsize=5.6, color=TEAL, ha="right", va="top")
+
+    ax_c.set_xticks(lags, [f"{int(l):+d}" if l > 0 else (fmt_minus(f"{int(l)}") if l < 0 else "0") for l in lags], fontsize=5.6)
+    ax_c.set_yticks([-0.2, 0.0, 0.2, 0.4, 0.6, 0.8])
+    ax_c.spines["left"].set_visible(False)
+    ax_c.tick_params(axis="y", length=0, pad=3)
+    ax_c.set(xlim=(-6.4, 6.4), ylim=(-0.38, 0.90),
+             xlabel="Lag in hours (fire call hour − medical call hour)",
+             ylabel="Fire >6 min (pp per SD of medical calls)")
+
+    # --- Panel d: City estimates and pooled checks forest table ---
+    editorial_header(fig, 0.518, 0.456, "d", "City estimates and pooled checks")
+    fig.text(0.548, 0.415, "Six US cities at lag zero  ·  Estimates and 95% CIs", fontsize=5.8, color=MUTED)
+    fig.text(0.548, 0.383, "Adjusted leads use medical calls 3 or 6 h after the fire alarm", fontsize=5.6, color=MUTED)
+
+    ax_d = fig.add_axes([0.652, 0.090, 0.195, 0.268])
     c_order = ["Hartford", "Waterbury", "San Francisco", "New Haven", "Bridgeport", "Cincinnati"]
     c0 = df_6c[(df_6c["spec"] == "baseline") & (df_6c["lag"] == 0)].set_index("city")
-    rows_d = []
-    for c in c_order:
-        r = c0.loc[c]
-        rows_d.append((c, float(r["beta"]), float(r["lo95"]), float(r["hi95"]), "city"))
+    rows_d = [(c, float(c0.loc[c, "beta"]), float(c0.loc[c, "lo95"]), float(c0.loc[c, "hi95"]), "city") for c in c_order]
     p0 = pb[pb["lag"] == 0].iloc[0]
     pw0 = pw[pw["lag"] == 0].iloc[0]
     pl3 = pw[pw["lag"] == -3].iloc[0]
     pl6 = pw[pw["lag"] == -6].iloc[0]
     rows_d.extend([
-        ("Pooled (baseline)", float(p0["beta_re"]), float(p0["ci95_low"]), float(p0["ci95_high"]), "pool"),
-        ("Pooled (+weather)", float(pw0["beta_re"]), float(pw0["ci95_low"]), float(pw0["ci95_high"]), "pool_w"),
-        ("Lead t + 3 h", float(pl3["beta_re"]), float(pl3["ci95_low"]), float(pl3["ci95_high"]), "lead"),
-        ("Lead t + 6 h", float(pl6["beta_re"]), float(pl6["ci95_low"]), float(pl6["ci95_high"]), "lead"),
+        ("Pooled baseline", float(p0["beta_re"]), float(p0["ci95_low"]), float(p0["ci95_high"]), "pool"),
+        ("Pooled adjusted", float(pw0["beta_re"]), float(pw0["ci95_low"]), float(pw0["ci95_high"]), "pool_w"),
+        ("Lead at t + 3 h", float(pl3["beta_re"]), float(pl3["ci95_low"]), float(pl3["ci95_high"]), "lead"),
+        ("Lead at t + 6 h", float(pl6["beta_re"]), float(pl6["ci95_low"]), float(pl6["ci95_high"]), "lead"),
     ])
-    ax_d.axvline(0, color=MUTED, ls="--", lw=0.55)
-    ax_d.axhline(5.5, color=COAST, lw=0.55)
+
+    ax_d.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    ax_d.plot([-0.68, 1.68], [5.5, 5.5], transform=ax_d.get_yaxis_transform(), color=RULE, lw=0.65, clip_on=False)
     for yi, (lbl, b, lo, hi, kind) in enumerate(rows_d):
         if kind == "city":
-            col, mk, ms = MIDNIGHT, "o", 3.2
+            col, mk, ms, mfc = INK, "o", 3.1, INK
         elif kind == "pool":
-            col, mk, ms = VERMILION, "D", 4.0
+            col, mk, ms, mfc = PLUM, "D", 4.1, PLUM
         elif kind == "pool_w":
-            col, mk, ms = TEAL, "D", 4.0
+            col, mk, ms, mfc = TEAL, "D", 4.1, TEAL
         else:
-            col, mk, ms = SLATE, "o", 3.0
-        ax_d.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk, ms=ms, color=col,
-                      mfc="white" if kind == "lead" else col, ecolor=col, elinewidth=0.95, capsize=1.7)
-        ax_d.text(2.38, yi, f"{b:+.2f} [{lo:.2f}, {hi:.2f}]", va="center", ha="right", fontsize=4.15, color=col)
-    ax_d.set_yticks(range(len(rows_d)), [r[0] for r in rows_d], fontsize=5.1)
-    ax_d.set_xticks([-0.3, 0.0, 0.3, 0.6, 0.9, 1.2])
+            col, mk, ms, mfc = SLATE, "s", 3.2, "white"
+        ax_d.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk, ms=ms, color=col, mfc=mfc,
+                      ecolor=col, elinewidth=1.0, markeredgewidth=0.9 if kind == "lead" else 0.4, capsize=0, zorder=4)
+        ax_d.text(-0.66, yi, lbl, transform=ax_d.get_yaxis_transform(), va="center", ha="left",
+                  fontsize=5.7, color=col if kind in ("pool", "pool_w") else INK)
+        ax_d.text(1.26, yi, fmt_minus(f"{b:+.2f}"), transform=ax_d.get_yaxis_transform(), va="center", ha="right",
+                  fontsize=5.6, color=col)
+        ax_d.text(1.66, yi, fmt_minus(f"[{lo:.2f}, {hi:.2f}]"), transform=ax_d.get_yaxis_transform(), va="center", ha="right",
+                  fontsize=5.4, color=col if kind in ("pool", "pool_w") else MUTED)
+
+    ax_d.set_yticks([])
+    ax_d.set_xticks([-0.3, 0.0, 0.3, 0.6, 0.9, 1.2], ["−0.3", "0", "0.3", "0.6", "0.9", "1.2"], fontsize=5.6)
     ax_d.invert_yaxis()
-    ax_d.set(xlim=(-0.45, 2.45), ylim=(len(rows_d) - 0.35, -0.65), xlabel="Fire >6 min shift per s.d. (pp)")
-    ax_d.grid(axis="x", color=GUIDE, lw=0.45)
+    ax_d.spines["left"].set_visible(False)
+    ax_d.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_d.set(xlim=(-0.42, 1.38), ylim=(len(rows_d) - 0.35, -0.65),
+             xlabel="Fire >6 min per SD in medical call volume (pp)")
 
     save_fig(fig, "Fig2_Empirical_Boundary")
 
 
 def make_fig3() -> None:
-    """Main Fig. 3 (a-d): C3 capacity accounting, out-of-sample tail boundary, factorial & unclipped trajectories."""
+    """Main Fig. 3 (a-d): C3 capacity collapse, dumbbell R2, 3-column factorial forest grid,
+    and full-range 8-city stress trajectories (with explicit grey background legend)."""
     set_science_rc()
     df128 = pd.read_csv(ORIG_RES / "step4_128network_atlas.csv")
     d4 = json.loads((ORIG_RES / "step4_atlas_policies_summary.json").read_text())
     df_at = pd.read_csv(RES / "atlas_ref/atlas.csv")
     df_fac = pd.read_csv(RES / "factorial_extended.csv")
-    df_loco = pd.read_csv(RES / "factorial_loco_105.csv")
 
-    fig = plt.figure(figsize=(7.2, 5.75))
+    fig = plt.figure(figsize=(7.3, 5.55))
 
-    # --- Panel a: C3 collapse of fire-station utilization (clean zero-overlap labels!) ---
-    ax_a = fig.add_axes([0.085, 0.57, 0.40, 0.34])
-    ptag(ax_a, "a", "Capacity-ratio collapse of station utilization", x_off=-0.16, y_off=1.055)
-    syn = df128[~df128["is_real_city"]]
-    real = df128[df128["is_real_city"]]
-    ax_a.scatter(syn["contagion_c3"], syn["delta_rho_rel"], s=7.5, color=SLATE, alpha=0.35, lw=0, label="120 synthetic nets (720 states)", zorder=2)
-    ax_a.scatter(real["contagion_c3"], real["delta_rho_rel"], s=14, color=VERMILION, alpha=0.88, ec="white", lw=0.25, label="8 real-city models (48 states)", zorder=4)
+    # --- Panel a: Capacity ratio C3 collapse ---
+    editorial_header(fig, 0.020, 0.950, "a", "Capacity ratio and station occupancy")
+    # Clean 3-item top inline legend
+    fig.add_artist(Line2D([0.056], [0.903], marker="o", ms=3.5, color="#8D96A0", ls="none", transform=fig.transFigure))
+    fig.text(0.068, 0.904, "120 synthetic networks\n720 states", fontsize=5.5, color=INK, va="center", linespacing=1.18)
+    fig.add_artist(Line2D([0.232], [0.903], marker="D", ms=3.8, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.244, 0.904, "8 city models\n48 states", fontsize=5.5, color=INK, va="center", linespacing=1.18)
+    fig.add_artist(Line2D([0.348, 0.365], [0.903, 0.903], color=TEAL, lw=1.25, transform=fig.transFigure))
     p = d4["atlas_fit"]["hill_rho_f"]
     c50, h = float(p["c50"]), float(p["h"])
+    fig.text(0.371, 0.904, f"Hill fit\n$c_{{50}}$ = {c50:.2f}, $h$ = {h:.2f}", fontsize=5.5, color=INK, va="center", linespacing=1.18)
+
+    ax_a = fig.add_axes([0.072, 0.595, 0.415, 0.268])
+    syn = df128[~df128["is_real_city"]]
+    real = df128[df128["is_real_city"]]
+    ax_a.scatter(syn["contagion_c3"], syn["delta_rho_rel"], s=7.5, color="#8D96A0", alpha=0.45, lw=0, zorder=2)
+    ax_a.scatter(real["contagion_c3"], real["delta_rho_rel"], s=14.0, marker="D", color=PLUM, alpha=0.90, ec="white", lw=0.28, zorder=4)
     c_inf = c50 * ((h - 1.0) / (h + 1.0)) ** (1.0 / h)
     c_real_max = float(real["contagion_c3"].max())
-    xx = np.linspace(0.002, 0.62, 300)
-    yy = (xx ** h) / (c50 ** h + xx ** h)
-    ax_a.plot(xx, yy, color=INK, lw=1.25, zorder=5, label=f"Hill fit (c50={c50:.2f}, h={h:.2f})")
-    ax_a.axvline(c_inf, color=TEAL, ls="--", lw=0.75, zorder=3)
-    ax_a.axvline(c_real_max, color=VERMILION, ls=":", lw=0.75, zorder=3)
     y_inf = (c_inf ** h) / (c50 ** h + c_inf ** h)
-    ax_a.scatter([c_inf], [y_inf], s=26, facecolor="white", edgecolor=TEAL, linewidth=1.1, zorder=6)
-    ax_a.text(c_inf + 0.008, 0.67, f"Maximum slope\nC3 = {c_inf:.2f}", fontsize=4.7, color=TEAL, va="top")
-    ax_a.text(c_real_max + 0.008, 0.81, f"Real-city max\nC3 = {c_real_max:.2f}", fontsize=4.7, color=VERMILION, va="top")
-    ax_a.text(0.97, 0.06, f"Mean-field fit R² = {p['R2']:.3f}\nReal-city sim. OOS R² = 0.672",
-              transform=ax_a.transAxes, ha="right", va="bottom", fontsize=4.7, color=INK,
-              bbox=dict(fc="white", ec="none", alpha=0.88, pad=1.8))
-    ax_a.set(xlim=(-0.01, 0.60), ylim=(-0.02, 0.89), xlabel="Capacity ratio $C_3$ (FR load / fire headroom)", ylabel="Normalized fire occupancy rise")
-    ax_a.grid(color=GUIDE, lw=0.45, zorder=0)
-    ax_a.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=0.9, fontsize=4.5, loc="upper left", handletextpad=0.25)
+    y_rmax = float(real.loc[real["contagion_c3"].idxmax(), "delta_rho_rel"])
+    xx = np.linspace(0.002, 0.57, 300)
+    yy = (xx ** h) / (c50 ** h + xx ** h)
+    ax_a.plot(xx, yy, color=TEAL, lw=1.35, zorder=5)
+    ax_a.axvline(c_inf, color=TEAL, ls="--", lw=0.75, zorder=3)
+    ax_a.axvline(c_real_max, color=PLUM, ls="--", lw=0.75, zorder=3)
+    ax_a.scatter([c_inf], [y_inf], s=28, fc="white", ec=TEAL, lw=1.15, zorder=6)
+    ax_a.scatter([c_real_max], [y_rmax], s=28, marker="D", fc="white", ec=PLUM, lw=1.15, zorder=6)
 
-    # --- Panel b: Horizontal dumbbell comparison (Static C1 vs Dynamic C3, 3 decimals) ---
-    ax_b = fig.add_axes([0.655, 0.57, 0.305, 0.34])
-    ptag(ax_b, "b", "Model fit and out-of-sample performance", x_off=-0.38, y_off=1.055)
+    ax_a.text(c_inf - 0.010, 0.585, "Maximum slope", fontsize=5.6, color=TEAL, ha="right", va="bottom")
+    ax_a.text(c_inf - 0.010, 0.525, f"$C_3$ = {c_inf:.2f}", fontsize=5.6, color=TEAL, ha="right", va="bottom")
+    ax_a.text(c_real_max + 0.010, 0.625, "City maximum", fontsize=5.6, color=PLUM, ha="left", va="bottom")
+    ax_a.text(c_real_max + 0.010, 0.565, f"$C_3$ = {c_real_max:.2f}", fontsize=5.6, color=PLUM, ha="left", va="bottom")
+
+    ax_a.text(0.58, 0.19, "Mean-field fit $R^2$", transform=ax_a.transAxes, fontsize=5.6, color=MUTED, ha="left")
+    ax_a.text(0.96, 0.19, f"{p['R2']:.3f}", transform=ax_a.transAxes, fontsize=5.7, color=INK, ha="right")
+    ax_a.text(0.58, 0.07, "Held-out cities $R^2$", transform=ax_a.transAxes, fontsize=5.6, color=MUTED, ha="left")
+    ax_a.text(0.96, 0.07, "0.672", transform=ax_a.transAxes, fontsize=5.7, color=INK, ha="right")
+
+    ax_a.set_xticks([0.0, 0.1, 0.2, 0.3, 0.4, 0.5])
+    ax_a.set_yticks([0.0, 0.2, 0.4, 0.6])
+    ax_a.spines["left"].set_visible(False)
+    ax_a.tick_params(axis="y", length=0, pad=3)
+    ax_a.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_a.set(xlim=(-0.01, 0.56), ylim=(-0.02, 0.70),
+             xlabel="Capacity ratio $C_3$ (medical co-dispatch load / spare fire capacity)",
+             ylabel="Normalized rise in occupancy")
+
+    # --- Panel b: Horizontal dumbbell (Static C1 vs Dynamic C3) ---
+    editorial_header(fig, 0.518, 0.950, "b", "Model fit and out-of-sample performance")
+    fig.add_artist(Line2D([0.556], [0.903], marker="o", ms=3.8, mfc="white", mec=INK, mew=0.95, ls="none", transform=fig.transFigure))
+    fig.text(0.568, 0.898, "Static $C_1$ (no waiting)", fontsize=5.8, color=INK)
+    fig.add_artist(Line2D([0.742], [0.903], marker="D", ms=4.0, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.754, 0.898, "Dynamic $C_3$", fontsize=5.8, color=INK)
+
+    ax_b = fig.add_axes([0.675, 0.595, 0.295, 0.268])
     cats = [
-        ("Occupancy\nIn-sample mean-field", "occupancy", "all HMF", "all HMF"),
-        ("Occupancy\nHeld-out city sim.", "occupancy", "synthetic DES", "real DES"),
-        ("Fire >6 min\nIn-sample mean-field", "tail", "all HMF", "all HMF"),
-        ("Fire >6 min\nHeld-out city sim.", "tail", "synthetic DES", "real DES"),
+        ("Occupancy", "In-sample mean-field fit", "occupancy", "all HMF", "all HMF"),
+        ("Occupancy", "Held-out city simulations", "occupancy", "synthetic DES", "real DES"),
+        ("Fire >6 min", "In-sample mean-field fit", "tail", "all HMF", "all HMF"),
+        ("Fire >6 min", "Held-out city simulations", "tail", "synthetic DES", "real DES"),
     ]
-    yb = np.arange(len(cats))
-    r_c1, r_c3 = [], []
-    for _, out, ft, te in cats:
-        r_c1.append(float(df_at[(df_at["outcome"] == out) & (df_at["var"] == "C1") & (df_at["fit"] == ft) & (df_at["test"] == te)]["r2"].iloc[0]))
-        r_c3.append(float(df_at[(df_at["outcome"] == out) & (df_at["var"] == "C3") & (df_at["fit"] == ft) & (df_at["test"] == te)]["r2"].iloc[0]))
-    ax_b.axvline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
-    ax_b.axhline(1.5, color=GUIDE, lw=0.75, zorder=0)
-    for yi, (v1, v3) in enumerate(zip(r_c1, r_c3)):
-        ax_b.plot([v1, v3], [yi, yi], color=COAST, lw=1.6, zorder=2)
-        ax_b.scatter([v1], [yi], s=24, fc="white", ec=MIDNIGHT, lw=0.95, zorder=4,
-                     label="Static $C_1$ (no waiting)" if yi == 0 else "")
-        ax_b.scatter([v3], [yi], s=26, marker="D", fc=TEAL, ec="white", lw=0.35, zorder=5,
-                     label="Dynamic $C_3$" if yi == 0 else "")
-        lo_x, hi_x = min(v1, v3), max(v1, v3)
-        if v1 <= v3:
-            ax_b.text(lo_x - 0.045, yi, f"{v1:.3f}".replace("-", "−"), ha="right", va="center", fontsize=4.5, color=MUTED)
-            ax_b.text(hi_x + 0.045, yi, f"{v3:.3f}".replace("-", "−"), ha="left", va="center", fontsize=4.5, color=TEAL)
-        else:
-            ax_b.text(hi_x + 0.045, yi, f"{v1:.3f}".replace("-", "−"), ha="left", va="center", fontsize=4.5, color=MUTED)
-            ax_b.text(lo_x - 0.045, yi, f"{v3:.3f}".replace("-", "−"), ha="right", va="center", fontsize=4.5, color=TEAL)
-    ax_b.set_yticks(yb, [c[0] for c in cats], fontsize=4.9)
-    ax_b.set_xticks([-0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    ax_b.invert_yaxis()
-    ax_b.set(xlim=(-0.47, 1.24), ylim=(3.55, -0.65), xlabel="Coefficient of determination ($R^2$)")
-    ax_b.grid(axis="x", color=GUIDE, lw=0.45, zorder=0)
-    ax_b.legend(frameon=False, fontsize=4.5, loc="upper left", bbox_to_anchor=(-0.02, 1.01), ncol=2, handletextpad=0.2, columnspacing=0.6)
+    ax_b.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    ax_b.plot([-0.54, 1.0], [1.5, 1.5], transform=ax_b.get_yaxis_transform(), color=RULE, lw=0.65, clip_on=False)
+    for yi, (grp, sub_lbl, out, ft, te) in enumerate(cats):
+        v1 = float(df_at[(df_at["outcome"] == out) & (df_at["var"] == "C1") & (df_at["fit"] == ft) & (df_at["test"] == te)]["r2"].iloc[0])
+        v3 = float(df_at[(df_at["outcome"] == out) & (df_at["var"] == "C3") & (df_at["fit"] == ft) & (df_at["test"] == te)]["r2"].iloc[0])
+        ax_b.plot([v1, v3], [yi, yi], color=TEAL_MID, lw=1.7, zorder=2)
+        ax_b.scatter([v1], [yi], s=23, fc="white", ec=INK, lw=0.95, zorder=4)
+        ax_b.scatter([v3], [yi], s=25, marker="D", fc=TEAL, ec="white", lw=0.35, zorder=5)
+        ax_b.text(min(v1, v3) - 0.045, yi, fmt_minus(f"{v1:.3f}"), ha="right", va="center", fontsize=5.5, color=INK)
+        ax_b.text(max(v1, v3) + 0.045, yi, fmt_minus(f"{v3:.3f}"), ha="left", va="center", fontsize=5.5, color=TEAL)
+        ax_b.text(-0.54, yi - 0.14, grp, transform=ax_b.get_yaxis_transform(), ha="left", va="center", fontsize=5.7, color=INK)
+        ax_b.text(-0.54, yi + 0.16, sub_lbl, transform=ax_b.get_yaxis_transform(), ha="left", va="center", fontsize=5.4, color=MUTED)
 
-    # --- Panel c: Hospital x Medical Demand factorial (ED ON minus ED OFF, late6 pp) ---
-    ax_c = fig.add_axes([0.085, 0.095, 0.40, 0.34])
-    ptag(ax_c, "c", "Added late fires from hospital load alone", x_off=-0.16, y_off=1.055)
-    arms_c = [("Full", "Full FR"), ("FullNoLock", "Full\n(no lock)"), ("PartialRes", "Partial\n+ res."), ("SCOR", "Coupled-\nSCOR")]
-    xc = np.arange(len(arms_c))
-    ax_c.axhline(0, color=MUTED, ls="--", lw=0.55)
-    series_c = [
-        (1.00, "all_8", -0.22, "o", SLATE, "1.00× demand (8 cities)"),
-        (1.05, "all_8", 0.00, "s", VERMILION, "1.05× demand (8 cities)"),
-        (1.05, "excl_LA", +0.22, "^", TEAL, "1.05× demand (excl. LA)"),
+    ax_b.set_yticks([])
+    ax_b.set_xticks([-0.2, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0], ["−0.2", "0.0", "0.2", "0.4", "0.6", "0.8", "1.0"], fontsize=5.6)
+    ax_b.invert_yaxis()
+    ax_b.spines["left"].set_visible(False)
+    ax_b.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_b.set(xlim=(-0.48, 1.24), ylim=(3.55, -0.55), xlabel="Coefficient of determination ($R^2$)")
+
+    hrule(fig, 0.500, 0.020, 0.980)
+
+    # --- Panel c: YZ's 3-column factorial forest grid ---
+    editorial_header(fig, 0.020, 0.456, "c", "Added hospital load and late fire responses")
+    fig.text(0.050, 0.415, "Change in fire responses >6 min (pp, 95% CI)  ·  6 paired seeds", fontsize=5.8, color=MUTED)
+
+    col_specs = [
+        (1.00, "all_8", "1.00×", "8 cities"),
+        (1.05, "all_8", "1.05×", "8 cities"),
+        (1.05, "excl_LA", "1.05×", "Without LA"),
     ]
-    for ml, sc, dx, mk, col, lbl in series_c:
+    arm_rows = [
+        ("Full", "Full FR", PLUM, "o", False),
+        ("FullNoLock", "Full FR (no lock)", PLUM_DARK, "o", True),
+        ("PartialRes", "Partial + reserve", OCHRE, "^", False),
+        ("SCOR", "Coupled-SCOR", TEAL, "s", False),
+    ]
+    fig.text(0.020, 0.377, "Medical demand", fontsize=5.6, color=INK, ha="left")
+    fig.text(0.020, 0.354, "Cities included", fontsize=5.6, color=MUTED, ha="left")
+
+    col_x0s = [0.160, 0.275, 0.390]
+    col_w = 0.095
+    for ci, (ml, sc, h1, h2) in enumerate(col_specs):
+        ax_f = fig.add_axes([col_x0s[ci], 0.145, col_w, 0.195])
+        fig.text(col_x0s[ci] + col_w * 0.5, 0.377, h1, fontsize=5.8, color=INK, ha="center")
+        fig.text(col_x0s[ci] + col_w * 0.5, 0.354, h2, fontsize=5.5, color=MUTED, ha="center")
+        ax_f.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+        ax_f.spines["left"].set_visible(False)
+        ax_f.spines["bottom"].set_linewidth(0.45)
+        for yd in (0.5, 1.5, 2.5):
+            ax_f.axhline(yd, color=RULE, lw=0.50, zorder=0)
         sub = df_fac[(df_fac["outcome"] == "late6") & (df_fac["medical_load"] == ml) & (df_fac["scope"] == sc)].set_index("contrast")
-        for xi, (ak, _) in enumerate(arms_c):
+        for yi, (ak, albl, col, mk, hollow) in enumerate(arm_rows):
             r = sub.loc[ak]
             b, lo, hi = float(r["mean"]), float(r["lo95"]), float(r["hi95"])
-            ax_c.errorbar(xi + dx, b, yerr=[[b - lo], [hi - b]], fmt=mk, ms=3.8, color=col,
-                          ecolor=col, elinewidth=0.95, capsize=1.8, label=lbl if xi == 0 else "", zorder=4)
-    ax_c.set_xticks(xc, [a[1] for a in arms_c], fontsize=5.3)
-    ax_c.set(xlim=(-0.55, 3.55), ylim=(-0.45, 1.05), ylabel="Hospital-load shift, >6 min (pp)")
-    ax_c.grid(axis="y", color=GUIDE, lw=0.45)
-    ax_c.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=0.9, fontsize=4.5, loc="upper right", handletextpad=0.25)
-    ax_c.text(0.03, 0.05, "Full − SCOR:\n1.00× (8 cities): +0.010 [−0.143, 0.162]\n1.05× (8 cities): +0.539 [0.245, 0.834]\n1.05× (excl. LA): +0.226 [−0.023, 0.474]",
-              transform=ax_c.transAxes, fontsize=4.2, color=INK, va="bottom")
+            ax_f.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.5, color=col,
+                          mfc="white" if hollow else col, ecolor=col, elinewidth=1.0,
+                          markeredgewidth=0.9 if hollow else 0.35, capsize=0, zorder=4)
+            if ci == 0:
+                fig.text(0.020, 0.312 - yi * 0.049, albl, fontsize=5.7,
+                         color=col if ak in ("Full", "PartialRes", "SCOR") else MUTED, ha="left", va="center")
+        ax_f.set_yticks([])
+        ax_f.set_xticks([-0.3, 0.0, 0.6], ["−0.3", "0", "0.6"], fontsize=5.2)
+        ax_f.tick_params(axis="x", length=0, pad=3)
+        ax_f.invert_yaxis()
+        ax_f.set(xlim=(-0.42, 0.98), ylim=(3.55, -0.55))
 
-    # --- Panel d: UNCLIPPED real-city trajectories (LA 82.7% visible!) ---
-    ax_d = fig.add_axes([0.59, 0.095, 0.37, 0.34])
-    ptag(ax_d, "d", "Full-range 8-city stress trajectories (1.0× to 2.2×)", x_off=-0.16, y_off=1.055)
-    ax_d.axvline(1.0, color=MUTED, ls=":", lw=0.7)
-    other_labelled = False
+        # Bottom summary strip: Full - SCOR
+        rd = sub.loc["Full-SCOR"]
+        fig.text(col_x0s[ci] + col_w * 0.5, 0.088, fmt_minus(f"{float(rd['mean']):+.3f}"), fontsize=5.8, color=INK, ha="center")
+        fig.text(col_x0s[ci] + col_w * 0.5, 0.062, fmt_minus(f"[{float(rd['lo95']):.3f}, {float(rd['hi95']):.3f}]"),
+                 fontsize=5.2, color=MUTED, ha="center")
+
+    hrule(fig, 0.114, 0.020, 0.486, color=SLATE, lw=0.55)
+    fig.text(0.020, 0.088, "Full − SCOR", fontsize=5.8, color=INK, ha="left")
+    fig.text(0.020, 0.062, "pp [95% CI]", fontsize=5.4, color=MUTED, ha="left")
+
+    # --- Panel d: Full-range trajectories with explicit grey legend item ---
+    editorial_header(fig, 0.518, 0.456, "d", "Eight cities at 1.0× to 2.2× medical demand")
+    # Inline legend row with explicit 'Other cities (Full FR)' entry
+    fig.text(0.530, 0.415, "8-city means", fontsize=5.5, color=INK, ha="left")
+    fig.add_artist(Line2D([0.630, 0.652], [0.419, 0.419], color=PLUM, lw=1.15, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.641], [0.419], marker="o", ms=3.5, mfc="white", mec=PLUM, mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.658, 0.415, "Full FR", fontsize=5.5, color=INK)
+    fig.add_artist(Line2D([0.720, 0.742], [0.419, 0.419], color=TEAL, lw=1.15, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.731], [0.419], marker="s", ms=3.4, mfc="white", mec=TEAL, mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.748, 0.415, "SCOR", fontsize=5.5, color=INK)
+    fig.add_artist(Line2D([0.805, 0.827], [0.419, 0.419], color=PLUM_DARK, lw=1.0, ls=":", transform=fig.transFigure))
+    fig.add_artist(Line2D([0.816], [0.419], marker="^", ms=3.6, mfc="white", mec=PLUM_DARK, mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.833, 0.415, "Separate", fontsize=5.5, color=INK)
+    # Second line explicit legend for grey background city curves
+    fig.add_artist(Line2D([0.630, 0.652], [0.391, 0.391], color="#A8B0B8", lw=0.9, transform=fig.transFigure))
+    fig.text(0.658, 0.387, "Other cities (Full FR)", fontsize=5.4, color=MUTED)
+
+    ax_d = fig.add_axes([0.568, 0.085, 0.352, 0.285])
+    ax_d.axvline(1.0, color=MUTED, ls=":", lw=0.75, zorder=1)
     for net, sub in real.groupby("network_id"):
         sub = sub.sort_values("rho_ed")
-        is_la = "los" in net.lower()
-        is_sf = "san" in net.lower()
-        if is_la:
-            ax_d.plot(sub["rho_ed"], sub["des_gt6m_full_pct"], color=VERMILION, lw=1.25, zorder=4)
-            ax_d.plot(sub["rho_ed"], sub["des_gt6m_scor_pct"], color=TEAL, lw=1.1, ls="--", zorder=4)
-            ax_d.text(min(1.515, float(sub["rho_ed"].iloc[-1]) + 0.015), float(sub["des_gt6m_full_pct"].iloc[-1]),
-                      f"LA Full\n{float(sub['des_gt6m_full_pct'].iloc[-1]):.1f}%", fontsize=4.3, color=VERMILION, va="center")
-            ax_d.text(min(1.515, float(sub["rho_ed"].iloc[-1]) + 0.015), float(sub["des_gt6m_scor_pct"].iloc[-1]) - 1.0,
-                      f"LA SCOR\n{float(sub['des_gt6m_scor_pct'].iloc[-1]):.1f}%", fontsize=4.3, color=TEAL, va="center")
-        elif is_sf:
-            ax_d.plot(sub["rho_ed"], sub["des_gt6m_full_pct"], color=AMBER, lw=1.05, zorder=3)
-            ax_d.text(min(1.515, float(sub["rho_ed"].iloc[-1]) + 0.015), float(sub["des_gt6m_full_pct"].iloc[-1]) + 1.0,
-                      f"SF Full\n{float(sub['des_gt6m_full_pct'].iloc[-1]):.1f}%", fontsize=4.3, color=AMBER, va="center")
+        nm = net.lower()
+        if "los" in nm:
+            ax_d.plot(sub["rho_ed"], sub["des_gt6m_full_pct"], color=PLUM, lw=1.45, zorder=4)
+            ax_d.scatter([sub["rho_ed"].iloc[-1]], [sub["des_gt6m_full_pct"].iloc[-1]], s=16, color=PLUM, zorder=5)
+            ax_d.plot(sub["rho_ed"], sub["des_gt6m_scor_pct"], color=TEAL, lw=1.25, ls="--", zorder=4)
+            ax_d.scatter([sub["rho_ed"].iloc[-1]], [sub["des_gt6m_scor_pct"].iloc[-1]], s=15, marker="s", color=TEAL, zorder=5)
+            ax_d.text(float(sub["rho_ed"].iloc[-1]) + 0.03, float(sub["des_gt6m_full_pct"].iloc[-1]) + 0.5,
+                      f"LA Full\n{float(sub['des_gt6m_full_pct'].iloc[-1]):.1f}%", fontsize=5.5, color=PLUM, va="center", ha="left", clip_on=False)
+            ax_d.text(float(sub["rho_ed"].iloc[-1]) + 0.03, float(sub["des_gt6m_scor_pct"].iloc[-1]) - 0.5,
+                      f"LA SCOR\n{float(sub['des_gt6m_scor_pct'].iloc[-1]):.1f}%", fontsize=5.5, color=TEAL, va="center", ha="left", clip_on=False)
+        elif "san" in nm:
+            ax_d.plot(sub["rho_ed"], sub["des_gt6m_full_pct"], color="#554B57", lw=1.15, zorder=3)
+            ax_d.scatter([sub["rho_ed"].iloc[-1]], [sub["des_gt6m_full_pct"].iloc[-1]], s=14, color="#554B57", zorder=5)
+            ax_d.text(float(sub["rho_ed"].iloc[-1]) + 0.03, float(sub["des_gt6m_full_pct"].iloc[-1]) + 0.5,
+                      f"SF Full\n{float(sub['des_gt6m_full_pct'].iloc[-1]):.1f}%", fontsize=5.5, color="#554B57", va="center", ha="left", clip_on=False)
         else:
-            ax_d.plot(sub["rho_ed"], sub["des_gt6m_full_pct"], color=COAST, lw=0.75, alpha=0.9, zorder=1,
-                      label="Other 6 cities (Full FR)" if not other_labelled else "")
-            other_labelled = True
-    # 8-city means
+            ax_d.plot(sub["rho_ed"], sub["des_gt6m_full_pct"], color="#B4BAC2", lw=0.75, alpha=0.85, zorder=1)
+
     rm = real.groupby("ed_step")[["rho_ed", "des_gt6m_full_pct", "des_gt6m_scor_pct", "des_gt6m_sep_pct"]].mean().sort_values("rho_ed")
-    ax_d.plot(rm["rho_ed"], rm["des_gt6m_full_pct"], "-o", ms=2.6, lw=1.35, color=INK, label="8-city mean: Full FR", zorder=5)
-    ax_d.plot(rm["rho_ed"], rm["des_gt6m_scor_pct"], "-s", ms=2.4, lw=1.25, color=TEAL, label="8-city mean: SCOR", zorder=5)
-    ax_d.plot(rm["rho_ed"], rm["des_gt6m_sep_pct"], ":^", ms=2.2, lw=1.0, color=SLATE, label="8-city mean: Separate", zorder=5)
-    ax_d.text(1.015, 84.5, "$\\rho_{\\mathrm{ED}} = 1$", fontsize=4.4, color=MUTED, va="top")
-    ax_d.set(xlim=(0.20, 1.78), ylim=(0, 88), xlabel="Offered hospital ED load $\\rho_{\\mathrm{ED}}$", ylabel="Late fire responses >6 min (%)")
-    ax_d.grid(axis="y", color=GUIDE, lw=0.45)
-    ax_d.legend(frameon=True, facecolor="white", edgecolor="none", framealpha=0.9, fontsize=4.3, loc="upper left", handletextpad=0.25)
+    ax_d.plot(rm["rho_ed"], rm["des_gt6m_full_pct"], "-o", ms=3.5, lw=1.25, color=PLUM, mfc="white", mec=PLUM, mew=0.95, zorder=5)
+    ax_d.plot(rm["rho_ed"], rm["des_gt6m_scor_pct"], "-s", ms=3.3, lw=1.20, color=TEAL, mfc="white", mec=TEAL, mew=0.95, zorder=5)
+    ax_d.plot(rm["rho_ed"], rm["des_gt6m_sep_pct"], ":^", ms=3.3, lw=1.05, color=PLUM_DARK, mfc="white", mec=PLUM_DARK, mew=0.90, zorder=5)
+    ax_d.text(0.985, 76.5, r"$\rho_{\mathrm{ED}} = 1$", fontsize=5.6, color=MUTED, ha="right", va="top")
+
+    ax_d.set_xticks([0.0, 0.3, 0.6, 0.9, 1.2, 1.5])
+    ax_d.set_yticks([0, 20, 40, 60, 80])
+    ax_d.spines["left"].set_visible(False)
+    ax_d.tick_params(axis="y", length=0, pad=3)
+    ax_d.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_d.set(xlim=(-0.02, 1.62), ylim=(0, 88),
+             xlabel=r"Offered hospital ED load $\rho_{\mathrm{ED}}$",
+             ylabel="Fire responses >6 min (%)")
 
     save_fig(fig, "Fig3_Capacity_And_Factorial")
 
 
 def make_fig4() -> None:
-    """Main Fig. 4 (a-e): 4-outcome fair policy comparison, clean SF maps (no duplicate rings!),
-    US 227-station Centered occupancy gradient, and 3-part 7-city neighborhood equity decomposition."""
+    """Main Fig. 4 (a-e): 4-outcome Cleveland dot-strip table, clean SF maps with sidebars,
+    227-station raincloud, and 7-city Q4 vs Q1 equity dumbbells ('-2.4' clear of x=0!)."""
     set_science_rc()
     p4_pool = pd.read_csv(RES / "policy_4outcome_pooled.csv").set_index("arm")
-    p4_city = pd.read_csv(RES / "policy_4outcome_by_city.csv")
+    fes = pd.read_csv(RES / "factorial_extended_seeds.csv")
     df_eq = pd.read_csv(RES / "equity_7city_decomp.csv")
     st = pd.read_csv(ORIG_RES / "step4_station_svi_shadow.csv")
     sfm = pd.read_csv(ORIG_RES / "step4_sf_tract_map.csv")
     d4 = json.loads((ORIG_RES / "step4_atlas_policies_summary.json").read_text())
 
-    fig = plt.figure(figsize=(7.2, 6.95))
+    # Compute exact paired 6-seed CIs for SCOR - PartialRes in the acute-surge regime (stress=1.05, ed=1)
+    def paired_ci(col: str) -> tuple[float, float, float]:
+        sub = fes[(fes["stress"] == 1.05) & (fes["ed"] == 1)]
+        sc = sub[sub["arm"] == "SCOR"].groupby("seed")[col].mean()
+        pr = sub[sub["arm"] == "PartialRes"].groupby("seed")[col].mean()
+        diff = (sc - pr).to_numpy()
+        mu = float(diff.mean())
+        se = float(diff.std(ddof=1) / math.sqrt(len(diff)))
+        tcrit = float(stats.t.ppf(0.975, df=len(diff) - 1))
+        return mu, mu - tcrit * se, mu + tcrit * se
 
-    # --- Panel a: 4-Outcome Cleveland dot-strip comparison (Fire >6m, ALS 1st, ALS Amb, BLS 1st) ---
+    ci_late6 = paired_ci("late6")
+    ci_als1 = paired_ci("als_first")
+    ci_alsa = paired_ci("als_amb")
+    ci_bls1 = paired_ci("bls_first")
+
+    fig = plt.figure(figsize=(7.3, 7.65))
+
+    # --- Panel a: Cleveland dot-strip table ---
+    editorial_header(fig, 0.020, 0.960, "a", "Dispatch outcomes under acute surge",
+                     right_text="Eight-city means  ·  Lower values indicate faster responses", right_x=0.980)
+
     arm_list = [
         ("Separate", "Separate", SLATE, "o", True),
-        ("Full", "Full FR", VERMILION, "o", False),
-        ("PartialRes", "Partial FR + res.", AMBER, "^", False),
+        ("Full", "Full FR", PLUM, "o", False),
+        ("PartialRes", "Partial + reserve", OCHRE, "^", False),
         ("SCOR", "Coupled-SCOR", TEAL, "s", False),
-        ("Synergy", "SCOR + ED relief", MIDNIGHT, "D", False),
+        ("Synergy", "SCOR + ED relief", PLUM_DARK, "D", False),
     ]
     panels_a = [
-        ("late6", "Fire >6 min (%)", (21.5, 36.2), [24, 28, 32]),
-        ("als_first", "ALS first unit (min)", (3.4, 10.6), [4, 6, 8]),
-        ("als_amb", "ALS ambulance (min)", (5.4, 10.4), [6, 7, 8, 9]),
-        ("bls_first", "BLS first unit (min)", (2.8, 25.0), [4, 8, 12, 16, 20]),
+        ("late6", "Fire >6 min (%)", (22.5, 34.5), [24, 28, 32], f"{p4_pool.loc['Separate','late6']:.1f}", ci_late6, 2),
+        ("als_first", "ALS first unit (min)", (3.7, 9.5), [4, 5, 6, 7, 8, 9], "", ci_als1, 3),
+        ("als_amb", "ALS ambulance (min)", (3.7, 9.5), [4, 5, 6, 7, 8, 9], "", ci_alsa, 3),
+        ("bls_first", "BLS first unit (min)", (2.5, 22.0), [4, 8, 12, 16, 20], "", ci_bls1, 2),
     ]
-    for j, (colk, ttxt, xlim, xticks) in enumerate(panels_a):
-        ax = fig.add_axes([0.16 + j * 0.205, 0.72, 0.18, 0.21])
+    p_x0s = [0.180, 0.382, 0.584, 0.786]
+    p_w = 0.145
+    val_rx = [0.362, 0.564, 0.766, 0.968]
+
+    for j, (colk, ttxt, xlim, xticks, _, ci_t, ndec) in enumerate(panels_a):
+        ax = fig.add_axes([p_x0s[j], 0.760, p_w, 0.155])
+        fig.text(p_x0s[j] + p_w * 0.5 + 0.015, 0.927, ttxt, fontsize=6.0, color=INK, ha="center")
         if j == 0:
-            ptag(ax, "a", ttxt, x_off=-0.80, y_off=1.06)
-        else:
-            ax.set_title(ttxt, loc="left", pad=4.0, fontsize=6.2, fontweight="regular", color=INK)
-        ax.axhspan(2.55, 3.45, color=TEAL_LT, alpha=0.55, zorder=0)
+            ry_scor = 0.760 + 0.155 * ((4.45 - 3.0) / 4.95)
+            rh_scor = 0.155 * (0.86 / 4.95)
+            fig.add_artist(Rectangle((0.020, ry_scor - rh_scor * 0.5), 0.960, rh_scor,
+                                     transform=fig.transFigure, fc=TEAL_LT, ec="none", alpha=0.80, zorder=0))
+        ax.axhspan(2.57, 3.43, color=TEAL_LT, alpha=0.80, zorder=0)
         for i, (ak, albl, col, mk, hollow) in enumerate(arm_list):
             v = float(p4_pool.loc[ak, colk])
-            ax.axhline(i, color=GUIDE, lw=0.7, zorder=1)
-            ax.scatter([v], [i], s=26, marker=mk, fc="white" if hollow else col, ec=col, lw=0.95 if hollow else 0.4, zorder=4)
-            ax.text(xlim[1] - (xlim[1] - xlim[0]) * 0.02, i, f"{v:.2f}" if colk != "late6" else f"{v:.1f}%",
-                    va="center", ha="right", fontsize=4.6, color=TEAL if ak == "SCOR" else INK, zorder=5)
-        ax.set_yticks(range(len(arm_list)), [x[1] for x in arm_list] if j == 0 else [], fontsize=5.3)
+            ax.axhline(i, color=RULE, lw=0.65, zorder=1)
+            ax.scatter([v], [i], s=26, marker=mk, fc="white" if hollow else col, ec=col,
+                       lw=0.95 if hollow else 0.4, zorder=4)
+            vstr = f"{v:.1f}" if colk == "late6" else f"{v:.2f}"
+            ry = 0.760 + 0.155 * ((4.45 - i) / 4.95)
+            fig.text(val_rx[j], ry, vstr, fontsize=5.6, color=TEAL if ak == "SCOR" else INK, ha="right", va="center")
+            if j == 0:
+                fig.add_artist(Line2D([0.032], [ry], marker=mk, ms=3.5,
+                                      mfc="white" if hollow else col, mec=col, mew=0.9 if hollow else 0.4,
+                                      ls="none", transform=fig.transFigure, zorder=5))
+                fig.text(0.046, ry, albl, fontsize=5.8, color=TEAL if ak == "SCOR" else (PLUM if ak == "Full" else (OCHRE if ak == "PartialRes" else MUTED)),
+                         ha="left", va="center")
+        ax.set_yticks([])
         ax.set_xticks(xticks)
         ax.invert_yaxis()
-        ax.set(xlim=xlim, ylim=(len(arm_list) - 0.35, -0.65))
-        ax.grid(axis="x", color=GUIDE, lw=0.45, zorder=0)
-    # Compact footnote comparing SCOR vs PartialRes
-    fig.text(0.16, 0.684, "SCOR minus Partial + res. [95% CI]:  Fire >6 min −0.26 [−0.63, +0.10] pp (LA +4.91 pp higher under SCOR)  ·  ALS first +0.18 min  ·  ALS amb. +0.02 min  ·  BLS first −2.53 [−3.76, −1.31] min.",
-             fontsize=4.35, color=MUTED, va="center", linespacing=1.25)
+        ax.spines["left"].set_visible(False)
+        ax.spines["bottom"].set_linewidth(0.45)
+        ax.tick_params(axis="x", length=0, pad=2.5, labelsize=5.4)
+        ax.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+        ax.set(xlim=xlim, ylim=(4.45, -0.50))
 
-    # --- Panels b & c: Clean Pure-White SF Peninsula Choropleths (NO redundant ocean donut rings!) ---
+        mu, lo, hi = ci_t
+        cistr = fmt_minus(f"{mu:+.{ndec}f} [{lo:+.{ndec}f}, {hi:+.{ndec}f}]")
+        fig.text(val_rx[j] - 0.012, 0.718, cistr, fontsize=5.35, color=INK, ha="right", va="baseline")
+
+    hrule(fig, 0.738, 0.020, 0.980, color=SLATE, lw=0.55)
+    fig.text(0.025, 0.718, "SCOR − Partial¹", fontsize=5.8, color=INK, ha="left", va="baseline")
+    fig.text(0.025, 0.692, "¹ Paired differences [95% CI] vs. Partial + reserve across six seeds. Fire differences are in percentage points (pp).",
+             fontsize=5.35, color=MUTED, ha="left", va="baseline")
+    fig.text(0.025, 0.673, "The eight-city difference in late fire responses was not significant. In Los Angeles, the rate was 4.91 pp higher with SCOR than with Partial + reserve.",
+             fontsize=5.35, color=MUTED, ha="left", va="baseline")
+
+    hrule(fig, 0.654, 0.020, 0.980)
+
+    # --- Panels b & c: Clean SF peninsula choropleths + sidebars ---
     sf_gj = gpd.read_file(GEO_DIR / "sf_census_tracts_2020.geojson")
     sf_gj["GEOID"] = sf_gj["GEOID"].astype(str).str.strip().str.zfill(11)
     sfm = sfm.copy()
     sfm["geoid"] = pd.to_numeric(sfm["geoid"], errors="coerce").fillna(0).astype(np.int64).astype(str).str.zfill(11)
     sf_m = sf_gj.merge(sfm, left_on="GEOID", right_on="geoid", how="left")
-    offshore_drop = {"06075990100", "06075990200", "06075980401", "06075017903"}
-    sf_land = sf_m[~sf_m["GEOID"].isin(offshore_drop)].copy()
+    sf_land = sf_m[~sf_m["GEOID"].isin(OFFSHORE_SF)].copy()
     sf_st = st[st["city"] == "San Francisco"]
-    cmap_svi = LinearSegmentedColormap.from_list("svi_warm", [(0.0, "#FBF7F0"), (0.35, "#E4B883"), (0.70, "#C4573D"), (1.0, "#7E1F16")])
-    cmap_rho = LinearSegmentedColormap.from_list("rho_teal", [(0.0, "#F6F9F9"), (0.18, "#C4DFDF"), (0.45, "#4E9899"), (0.75, "#195D60"), (1.0, "#0D3035")])
-    vmax_rho = float(max(0.38, np.nanpercentile(sf_m["station_rho_f"], 97)))
+
+    cmap_svi = LinearSegmentedColormap.from_list("svi_plum", [(0.0, "#FBF7F0"), (0.35, "#E3A784"), (0.70, "#AD4B59"), (1.0, "#6B193C")])
+    cmap_rho = LinearSegmentedColormap.from_list("rho_mint", [(0.0, "#EDF5F1"), (0.35, "#98CBB8"), (0.70, "#2F8672"), (1.0, "#0B413A")])
+    vmax_rho = 0.52
+
     sf_pop = sf_m.dropna(subset=["svi"]).copy()
     sf_pop["q"] = pd.qcut(sf_pop["svi"], 4, labels=["Q1", "Q2", "Q3", "Q4"])
     d_q1 = float(sf_pop.loc[sf_pop["q"] == "Q1", "dist_station_km"].mean())
@@ -641,116 +1025,175 @@ def make_fig4() -> None:
     r_q1 = float(sf_pop.loc[sf_pop["q"] == "Q1", "station_rho_f"].mean())
     r_q4 = float(sf_pop.loc[sf_pop["q"] == "Q4", "station_rho_f"].mean())
 
-    for idx, (col, cmap, vmax_v, cbar_lbl, ttxt, note_txt, cpos) in enumerate([
-        ("svi", cmap_svi, 1.0, "CDC SVI 2022 percentile", "San Francisco CDC SVI",
-         f"Q4 dist: {d_q4:.2f} km\nQ1 dist: {d_q1:.2f} km", [0.09, 0.375, 0.33, 0.011]),
-        ("station_rho_f", cmap_rho, vmax_rho, "Primary station occupancy $\\rho_f$", "Fire-station occupancy $\\rho_f$",
-         f"Q4 occ: {r_q4*100:.1f}%\nQ1 occ: {r_q1*100:.1f}%\n{r_q4/r_q1:.2f}-fold, P = 0.010", [0.57, 0.375, 0.33, 0.011]),
-    ]):
-        ax = fig.add_axes([0.04 + idx * 0.48, 0.405, 0.43, 0.24])
-        sf_land.plot(column=col, cmap=cmap, vmin=0, vmax=vmax_v, linewidth=0.20, edgecolor="white",
-                     missing_kwds={"color": PARK_STONE}, legend=False, ax=ax)
-        ax.text(0.02, 0.90, note_txt, transform=ax.transAxes, fontsize=4.8, color=INK, va="top", ha="left",
-                bbox=dict(fc="white", ec=COAST, lw=0.35, alpha=0.92, pad=2.0))
-        if idx == 1:
-            ax.scatter(sf_st["lon"], sf_st["lat"], s=11, color=AMBER, ec="white", lw=0.4, zorder=5, label="45 fire stations")
-            ax.annotate("Tenderloin / SoMa", (-122.411, 37.783), xytext=(-122.444, 37.810),
-                        fontsize=4.9, color=INK, ha="center", arrowprops=dict(arrowstyle="->", lw=0.55, color=INK))
-            ax.plot([-122.515, -122.515 + 0.0226], [37.716, 37.716], color=INK, lw=1.1)
-            ax.text(-122.5037, 37.721, "2 km", ha="center", fontsize=4.7, color=INK)
-            ax.legend(frameon=False, loc="lower right", fontsize=4.8, handletextpad=0.2)
-        ax.set(xlim=(-122.535, -122.352), ylim=(37.706, 37.818), xlabel="", ylabel="")
-        ax.set_xlabel(""); ax.set_ylabel("")
-        ax.set_aspect(1.0 / math.cos(math.radians(37.76)))
-        ax.set_xticks([]); ax.set_yticks([])
-        for sp in ax.spines.values():
-            sp.set_visible(False)
-        ax.text(0.0, 1.02, chr(ord("b") + idx), transform=ax.transAxes, fontsize=8.4, fontweight="regular", color=INK)
-        ax.text(0.06, 1.02, ttxt, transform=ax.transAxes, fontsize=6.8, fontweight="regular", color=INK)
-        cb_ax = fig.add_axes(cpos)
-        cb = fig.colorbar(plt.cm.ScalarMappable(cmap=cmap, norm=colors.Normalize(0, vmax_v)), cax=cb_ax, orientation="horizontal")
-        cb.set_label(cbar_lbl, fontsize=5.3)
-        cb.ax.tick_params(labelsize=5.0)
+    editorial_header(fig, 0.020, 0.620, "b", "San Francisco social vulnerability")
+    editorial_header(fig, 0.518, 0.620, "c", "Primary fire station occupancy")
 
-    # --- Panel d: US 227-station Centered occupancy gradient (US spelling!) ---
-    ax_d = fig.add_axes([0.085, 0.075, 0.275, 0.23])
-    ptag(ax_d, "d", "US station occupancy (N = 227)", x_off=-0.23, y_off=1.06)
+    ax_b = fig.add_axes([0.022, 0.376, 0.305, 0.228])
+    sf_land.plot(column="svi", cmap=cmap_svi, vmin=0, vmax=1.0, linewidth=0.22, edgecolor="white",
+                 missing_kwds={"color": "#E2E5E9"}, legend=False, ax=ax_b)
+    ax_b.set(xlim=(-122.522, -122.352), ylim=(37.705, 37.835))
+    ax_b.set_aspect(1.0 / math.cos(math.radians(37.76)))
+    ax_b.axis("off")
+
+    # Right sidebar for Panel b
+    fig.text(0.344, 0.568, "2022 CDC SVI", fontsize=5.8, color=INK, ha="left")
+    cb_b = fig.add_axes([0.344, 0.550, 0.130, 0.011])
+    cb1 = fig.colorbar(plt.cm.ScalarMappable(cmap=cmap_svi, norm=colors.Normalize(0, 1)), cax=cb_b, orientation="horizontal")
+    cb1.outline.set_visible(False)
+    cb1.set_ticks([0, 0.5, 1])
+    cb1.set_ticklabels(["0", "0.5", "1"])
+    cb1.ax.tick_params(size=0, labelsize=5.3, pad=2, colors=MUTED)
+    fig.add_artist(Rectangle((0.344, 0.512), 0.013, 0.012, fc="#E2E5E9", ec="none", transform=fig.transFigure))
+    fig.text(0.362, 0.514, "No data", fontsize=5.4, color=MUTED)
+    hrule(fig, 0.497, 0.344, 0.474, color=RULE, lw=0.55)
+    fig.text(0.344, 0.475, "Mean distance", fontsize=5.7, color=INK)
+    fig.text(0.344, 0.456, "to nearest station", fontsize=5.3, color=MUTED)
+    fig.text(0.344, 0.433, "Q1", fontsize=5.5, color=MUTED)
+    fig.text(0.468, 0.433, f"{d_q1:.2f} km", fontsize=5.7, color=INK, ha="right")
+    fig.text(0.344, 0.410, "Q4", fontsize=5.5, color=MUTED)
+    fig.text(0.468, 0.410, f"{d_q4:.2f} km", fontsize=5.7, color=INK, ha="right")
+    # 2 km scale bar + legend note
+    fig.add_artist(Line2D([0.344, 0.382], [0.391, 0.391], color=INK, lw=0.95, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.344, 0.344], [0.391, 0.395], color=INK, lw=0.95, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.382, 0.382], [0.391, 0.395], color=INK, lw=0.95, transform=fig.transFigure))
+    fig.text(0.388, 0.388, "2 km", fontsize=5.3, color=MUTED)
+    fig.text(0.344, 0.369, "Tracts by SVI quartile\nQ1 low  ·  Q4 high", fontsize=5.0, color=MUTED, va="top", linespacing=1.25)
+
+    # Panel c map
+    ax_c = fig.add_axes([0.520, 0.376, 0.305, 0.228])
+    sf_land.plot(column="station_rho_f", cmap=cmap_rho, vmin=0, vmax=vmax_rho, linewidth=0.22, edgecolor="white",
+                 missing_kwds={"color": "#E2E5E9"}, legend=False, ax=ax_c)
+    ax_c.scatter(sf_st["lon"], sf_st["lat"], s=9.5, color="#3A4048", ec="white", lw=0.45, zorder=5)
+    ax_c.annotate("Tenderloin / SoMa", xy=(-122.411, 37.781), xytext=(-122.448, 37.826),
+                  fontsize=5.5, color=INK, ha="center", va="bottom",
+                  arrowprops=dict(arrowstyle="->", lw=0.65, color=INK, connectionstyle="arc3,rad=-0.15"))
+    ax_c.set(xlim=(-122.522, -122.352), ylim=(37.705, 37.835))
+    ax_c.set_aspect(1.0 / math.cos(math.radians(37.76)))
+    ax_c.axis("off")
+
+    # Right sidebar for Panel c
+    fig.text(0.840, 0.568, "Occupancy (%)", fontsize=5.8, color=INK, ha="left")
+    cb_c = fig.add_axes([0.840, 0.550, 0.132, 0.011])
+    cb2 = fig.colorbar(plt.cm.ScalarMappable(cmap=cmap_rho, norm=colors.Normalize(0, 52)), cax=cb_c, orientation="horizontal")
+    cb2.outline.set_visible(False)
+    cb2.set_ticks([0, 26, 52])
+    cb2.set_ticklabels(["0", "26", "52"])
+    cb2.ax.tick_params(size=0, labelsize=5.3, pad=2, colors=MUTED)
+    fig.add_artist(Line2D([0.846], [0.518], marker="o", ms=3.0, color="#3A4048", ls="none", transform=fig.transFigure))
+    fig.text(0.858, 0.514, "45 stations", fontsize=5.4, color=MUTED)
+    hrule(fig, 0.497, 0.840, 0.972, color=RULE, lw=0.55)
+    fig.text(0.840, 0.475, "Mean occupancy", fontsize=5.7, color=INK)
+    fig.text(0.840, 0.448, "Q1", fontsize=5.5, color=MUTED)
+    fig.text(0.968, 0.448, f"{r_q1 * 100:.1f}%", fontsize=5.7, color=INK, ha="right")
+    fig.text(0.840, 0.425, "Q4", fontsize=5.5, color=MUTED)
+    fig.text(0.968, 0.425, f"{r_q4 * 100:.1f}%", fontsize=5.7, color=INK, ha="right")
+    fig.text(0.840, 0.391, f"{r_q4 / r_q1:.2f}-fold", fontsize=9.2, color=TEAL, ha="left", va="baseline")
+    fig.text(0.840, 0.371, "Q4 relative to Q1\nP = 0.010", fontsize=5.2, color=MUTED, va="top", linespacing=1.25)
+
+    hrule(fig, 0.336, 0.020, 0.980)
+
+    # --- Panel d: Raincloud occupancy at 227 US stations (in pp) ---
+    editorial_header(fig, 0.020, 0.300, "d", "Occupancy at 227 US stations")
     us = st[st["city"] != "Edmonton"].copy()
-    us["rho_c"] = us["station_rho_f"] - us.groupby("city")["station_rho_f"].transform("mean")
+    us["rho_c_pp"] = (us["station_rho_f"] - us.groupby("city")["station_rho_f"].transform("mean")) * 100.0
     us["q"] = pd.qcut(us["svi"], 4, labels=["Q1", "Q2", "Q3", "Q4"])
-    r_rho, _ = stats.pearsonr(us["svi"], us["rho_c"])
+    r_rho, _ = stats.pearsonr(us["svi"], us["rho_c_pp"])
     svi_res = d4["us_7city_svi_deserts"]
-    ax_d.axhline(0, color=MUTED, ls="--", lw=0.5)
-    rng = np.random.default_rng(7)
-    qcols = [MIDNIGHT, SLATE, AMBER, VERMILION]
-    for i, ql in enumerate(["Q1", "Q2", "Q3", "Q4"]):
-        vals = us.loc[us["q"] == ql, "rho_c"].to_numpy()
-        half_violin(ax_d, vals, i + 0.06, "right", qcols[i], width=0.28, alpha=0.25)
-        ax_d.scatter(i - 0.14 + rng.uniform(-0.08, 0.08, size=len(vals)), vals, s=6, color=qcols[i], alpha=0.35, lw=0)
-        mu, se = vals.mean(), vals.std(ddof=1) / math.sqrt(len(vals))
-        ax_d.errorbar([i - 0.03], [mu], yerr=[1.96 * se], fmt="D", ms=3.6, color=qcols[i], mec="white", mew=0.4, ecolor=qcols[i], elinewidth=1.1, capsize=2.0, zorder=5)
-    ax_d.set_xticks(range(4), ["Q1\nLow", "Q2", "Q3", "Q4\nHigh"], fontsize=5.3)
-    ax_d.set(xlim=(-0.45, 3.55), ylim=(-0.10, 0.255), ylabel="Centered occupancy $\\Delta\\rho_f$")
-    ax_d.text(0.03, 0.96, f"$\\rho_f$: $r = {r_rho:+.2f}$, $P_{{\\mathrm{{perm}}}} = 10^{{-4}}$\n$\\Pi_f$: $r = {svi_res['within_city_pearson_r']:+.2f}$, $P_{{\\mathrm{{adj}}}} = {svi_res['demand_adjusted_svi_p']:.2f}$",
-              transform=ax_d.transAxes, fontsize=4.5, color=INK, va="top")
 
-    # --- Panel e: Horizontal paired dumbbells for 7-city Q4 vs Q1 equity (zero overlap on -2.4!) ---
-    ax_e1 = fig.add_axes([0.465, 0.075, 0.22, 0.23])
-    ptag(ax_e1, "e", "7-city Q4 vs Q1: late fires (%)", x_off=-0.26, y_off=1.06)
-    ax_e2 = fig.add_axes([0.745, 0.075, 0.22, 0.23])
-    ax_e2.set_title("Change in late fires (pp)", loc="left", pad=4.0, fontsize=6.2, fontweight="regular", color=INK)
+    fig.text(0.025, 0.264, "SVI and occupancy", fontsize=5.6, color=INK)
+    fig.text(0.185, 0.264, fmt_minus(f"$r$ = {r_rho:+.2f}    $P_{{\\mathrm{{perm}}}}$ = $10^{{-4}}$"), fontsize=5.5, color=INK)
+    fig.text(0.025, 0.241, "SVI and shadow price", fontsize=5.6, color=MUTED)
+    fig.text(0.185, 0.241, fmt_minus(f"$r$ = {svi_res['within_city_pearson_r']:+.2f}    $P_{{\\mathrm{{adj}}}}$ = {svi_res['demand_adjusted_svi_p']:.2f}"), fontsize=5.5, color=MUTED)
+
+    ax_d = fig.add_axes([0.072, 0.072, 0.292, 0.148])
+    ax_d.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    rng = np.random.default_rng(7)
+    qcols = [TEAL, SLATE, OCHRE, PLUM]
+    for i, ql in enumerate(["Q1", "Q2", "Q3", "Q4"]):
+        vals = us.loc[us["q"] == ql, "rho_c_pp"].to_numpy()
+        half_violin(ax_d, vals, i + 0.12, "right", qcols[i], width=0.28, alpha=0.35)
+        ax_d.scatter(i - 0.14 + rng.uniform(-0.08, 0.08, size=len(vals)), vals, s=5.5, color=qcols[i], alpha=0.45, lw=0, zorder=3)
+        mu, se = vals.mean(), vals.std(ddof=1) / math.sqrt(len(vals))
+        ax_d.errorbar([i + 0.01], [mu], yerr=[1.96 * se], fmt="D", ms=3.8, color=qcols[i],
+                      mec="white", mew=0.45, ecolor=INK, elinewidth=0.95, capsize=1.9, zorder=5)
+    ax_d.set_xticks(range(4), ["Q1 (low)", "Q2", "Q3", "Q4 (high)"], fontsize=5.5, color=INK)
+    ax_d.set_yticks([-10, 0, 10, 20, 30, 40])
+    ax_d.spines["left"].set_visible(False)
+    ax_d.tick_params(axis="y", length=0, pad=2.5)
+    ax_d.tick_params(axis="x", length=0, pad=3.5)
+    ax_d.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_d.set(xlim=(-0.45, 3.60), ylim=(-15, 42), xlabel="Social vulnerability quartile", ylabel="Occupancy vs. city mean (pp)")
+    fig.add_artist(Line2D([0.140], [0.021], marker="D", ms=3.5, color=INK, ls="none", transform=fig.transFigure))
+    fig.text(0.153, 0.017, "Mean and 95% CI", fontsize=5.4, color=MUTED)
+
+    # --- Panel e: Late fire responses by vulnerability (7 US cities) ---
+    editorial_header(fig, 0.415, 0.300, "e", "Late fire responses by vulnerability",
+                     right_text="7 US cities", right_x=0.980)
+    fig.add_artist(Line2D([0.448], [0.268], marker="o", ms=3.8, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.460, 0.264, "Q4  Higher vulnerability", fontsize=5.6, color=INK)
+    fig.add_artist(Line2D([0.665], [0.268], marker="s", ms=3.6, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.677, 0.264, "Q1  Lower vulnerability", fontsize=5.6, color=INK)
+
+    fig.text(0.445, 0.232, "Arrivals over 6 min (%)", fontsize=5.9, color=INK)
+    fig.text(0.752, 0.232, "Change in late responses (pp)", fontsize=5.9, color=INK)
+
+    ax_e1 = fig.add_axes([0.505, 0.072, 0.205, 0.140])
+    ax_e2 = fig.add_axes([0.818, 0.072, 0.156, 0.140])
 
     em = df_eq.drop(columns=["city"]).mean()
-    y_abs = np.arange(4)
     q4_abs = [em["q4_sep_f6"], em["q4_full_f6"], em["q4_pres_f6"], em["q4_scor_f6"]]
     q1_abs = [em["q1_sep_f6"], em["q1_full_f6"], em["q1_pres_f6"], em["q1_scor_f6"]]
     for yi, (v4, v1) in enumerate(zip(q4_abs, q1_abs)):
-        ax_e1.plot([v4, v1], [yi, yi], color=COAST, lw=1.6, zorder=2)
-        ax_e1.scatter([v4], [yi], s=24, marker="o", fc=VERMILION, ec="white", lw=0.35, zorder=4,
-                      label="Q4 (high vuln.)" if yi == 0 else "")
-        ax_e1.scatter([v1], [yi], s=22, marker="s", fc=MIDNIGHT, ec="white", lw=0.35, zorder=4,
-                      label="Q1 (low vuln.)" if yi == 0 else "")
-        ax_e1.text(v4 - 1.2, yi, f"{v4:.1f}", ha="right", va="center", fontsize=4.4, color=VERMILION)
-        ax_e1.text(v1 + 1.2, yi, f"{v1:.1f}", ha="left", va="center", fontsize=4.4, color=MIDNIGHT)
-    ax_e1.set_yticks(y_abs, ["Separate", "Full", "Part. + res.", "SCOR"], fontsize=5.0)
+        ax_e1.plot([v4, v1], [yi, yi], color=CONNECT, lw=1.6, zorder=2)
+        ax_e1.scatter([v4], [yi], s=22, marker="o", fc=PLUM, ec="white", lw=0.35, zorder=4)
+        ax_e1.scatter([v1], [yi], s=20, marker="s", fc=TEAL, ec="white", lw=0.35, zorder=4)
+        ax_e1.text(v4 - 1.3, yi, f"{v4:.1f}", ha="right", va="center", fontsize=5.4, color=PLUM)
+        ax_e1.text(v1 + 1.3, yi, f"{v1:.1f}", ha="left", va="center", fontsize=5.4, color=TEAL)
+    ax_e1.set_yticks(range(4), ["Separate", "Full", "Partial + res.", "SCOR"], fontsize=5.5, color=INK)
     ax_e1.set_xticks([10, 20, 30, 40])
     ax_e1.invert_yaxis()
-    ax_e1.set(xlim=(7.5, 47.0), ylim=(3.55, -0.75), xlabel="Arrivals over 6 min (%)")
-    ax_e1.grid(axis="x", color=GUIDE, lw=0.45, zorder=0)
-    ax_e1.legend(frameon=False, fontsize=4.3, loc="upper center", bbox_to_anchor=(0.48, 1.03), ncol=2, handletextpad=0.2, columnspacing=0.6)
+    ax_e1.spines["left"].set_visible(False)
+    ax_e1.tick_params(axis="y", length=0, pad=3)
+    ax_e1.tick_params(axis="x", length=0, pad=3)
+    ax_e1.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_e1.set(xlim=(7.0, 47.0), ylim=(3.55, -0.55))
 
-    # Right subpanel: horizontal paired dumbbells (SCOR - Full placed clearly off x=0 dashed line!)
-    y_d = np.arange(3)
     q4_dl = [em["q4_full_minus_sep"], em["q4_scor_minus_sep"], em["q4_scor_minus_full"]]
     q1_dl = [em["q1_full_minus_sep"], em["q1_scor_minus_sep"], em["q1_scor_minus_full"]]
-    ax_e2.axvline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
+    ax_e2.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
     for yi, (v4, v1) in enumerate(zip(q4_dl, q1_dl)):
-        ax_e2.plot([v4, v1], [yi, yi], color=COAST, lw=1.6, zorder=2)
-        ax_e2.scatter([v4], [yi], s=24, marker="o", fc=VERMILION, ec="white", lw=0.35, zorder=4)
-        ax_e2.scatter([v1], [yi], s=22, marker="s", fc=MIDNIGHT, ec="white", lw=0.35, zorder=4)
-        s4 = f"{v4:+.1f}".replace("-", "−")
-        s1 = f"{v1:+.1f}".replace("-", "−")
+        ax_e2.plot([v4, v1], [yi, yi], color=CONNECT, lw=1.6, zorder=2)
+        ax_e2.scatter([v4], [yi], s=22, marker="o", fc=PLUM, ec="white", lw=0.35, zorder=4)
+        ax_e2.scatter([v1], [yi], s=20, marker="s", fc=TEAL, ec="white", lw=0.35, zorder=4)
+        s4 = fmt_minus(f"{v4:+.1f}")
+        s1 = fmt_minus(f"{v1:+.1f}")
         if yi < 2:
-            ax_e2.text(v4 + 0.45, yi, s4, ha="left", va="center", fontsize=4.4, color=VERMILION)
-            ax_e2.text(v1 - 0.45, yi, s1, ha="right", va="center", fontsize=4.4, color=MIDNIGHT)
+            ax_e2.text(v4 + 0.55, yi, s4, ha="left", va="center", fontsize=5.4, color=PLUM)
+            ax_e2.text(v1 - 0.55, yi, s1, ha="right", va="center", fontsize=5.4, color=TEAL)
         else:
-            # Place -3.6 left of dot and -2.4 cleanly ABOVE square (far from x=0 dashed line!)
-            ax_e2.text(v4 - 0.45, yi, s4, ha="right", va="center", fontsize=4.4, color=VERMILION)
-            ax_e2.text(v1, yi - 0.30, s1, ha="center", va="bottom", fontsize=4.4, color=MIDNIGHT)
-    ax_e2.set_yticks(y_d, ["Full − Sep.", "SCOR − Sep.", "SCOR − Full"], fontsize=5.0)
-    ax_e2.set_xticks([-5, 0, 5, 10])
+            # FIX: place -3.6 left of Q4 dot and -2.4 cleanly ABOVE Q1 square (far from x=0 dashed line!)
+            ax_e2.text(v4 - 0.65, yi, s4, ha="right", va="center", fontsize=5.4, color=PLUM)
+            ax_e2.text(v1, yi - 0.30, s1, ha="center", va="bottom", fontsize=5.4, color=TEAL,
+                       bbox=dict(fc="white", ec="none", pad=0.4, alpha=0.88))
+    ax_e2.set_yticks(range(3), ["Full − Sep.", "SCOR − Sep.", "SCOR − Full"], fontsize=5.5, color=INK)
+    ax_e2.set_xticks([-5, 0, 5, 10], ["−5", "0", "5", "10"])
     ax_e2.invert_yaxis()
-    ax_e2.set(xlim=(-6.8, 12.6), ylim=(2.55, -0.65), xlabel="Change in fire >6 min (pp)")
-    ax_e2.grid(axis="x", color=GUIDE, lw=0.45, zorder=0)
+    ax_e2.spines["left"].set_visible(False)
+    ax_e2.tick_params(axis="y", length=0, pad=3)
+    ax_e2.tick_params(axis="x", length=0, pad=3)
+    ax_e2.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_e2.set(xlim=(-7.4, 13.0), ylim=(2.55, -0.68))
+
+    fig.text(0.415, 0.017, "Sep. = separate dispatch   ·   Full = full co-dispatch   ·   Partial includes a reserve",
+             fontsize=5.3, color=MUTED, ha="left")
 
     save_fig(fig, "Fig4_Policy_Tradeoffs_Equity")
 
 
 def make_supp_figs() -> None:
-    """Supplementary Figs. S1–S8 (updated, regular-weight labels, American English, verified data)."""
+    """Supplementary Figs. S1–S8 (1:1 YZ modern editorial layouts, regular sans-serif, zero overlaps)."""
     set_science_rc()
     mc = json.loads((ORIG_RES / "fig_microdata_cache.json").read_text())
-    d2 = json.loads((ORIG_RES / "step2_causality_summary.json").read_text())
     df128 = pd.read_csv(ORIG_RES / "step4_128network_atlas.csv")
     dfp = pd.read_csv(ORIG_RES / "step4_8city_policies.csv")
     dfc = pd.read_csv(ORIG_RES / "step4_8city_celf.csv")
@@ -760,363 +1203,859 @@ def make_supp_figs() -> None:
     edm = json.loads((RES / "edmonton_benchmark_verified.json").read_text())
     df_hold = pd.read_csv(RES / "atlas_ref/holdout.csv")
     df_cad = pd.read_csv(ORIG_RES / "step3b_station_occ_validation.csv")
-    s3b = json.loads((ORIG_RES / "step3b_6city_tail_and_occ_audit.json").read_text())
     df_6c = pd.read_csv(RES / "six_city_13lag_full.csv")
     df_cr = pd.read_csv(ORIG_RES / "step6_sf_crisis_10days.csv")
     s6 = json.loads((ORIG_RES / "step6_robustness_crisis_summary.json").read_text())
-    df_6p = pd.read_csv(RES / "six_city_pooled_13lag.csv")
 
-    # --- Fig. S1: Eight-city North America cohort + SF turnaround KDE + SF gap KDE ---
-    fig = plt.figure(figsize=(7.2, 3.25))
-    ax = fig.add_axes([0.02, 0.08, 0.54, 0.82])
-    ax.text(0.01, 1.02, "a", transform=ax.transAxes, fontsize=8.4, fontweight="regular", color=INK)
-    ax.text(0.05, 1.02, "Eight-city North American dispatch cohort", transform=ax.transAxes, fontsize=6.8, fontweight="regular", color=INK)
+    # =========================================================================
+    # Fig. S1: North America map + embedded summary table + 2 plum KDE panels
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 4.15))
+    editorial_header(fig, 0.020, 0.940, "a", "Eight-city dispatch cohort",
+                     right_text="12,322,902 records", right_x=0.505)
+    ax_map = fig.add_axes([0.020, 0.375, 0.485, 0.540])
     land = gpd.read_file(BASEMAP_SHP)
-    land.cx[-148:-58, 19:62].plot(ax=ax, color=PARCHMENT, edgecolor=COAST, linewidth=0.38)
+    land.cx[-148:-56, 18:62].plot(ax=ax_map, color=LAND, edgecolor=COAST, linewidth=0.40)
     pts = [
-        ("San Francisco\n1.43M (turnaround + unit ID)", -122.42, 37.77, 1.43, MIDNIGHT, (-115.0, 41.2)),
-        ("Los Angeles\n9.22M (full-file pairs)", -118.24, 34.05, 9.22, VERMILION, (-123.5, 29.0)),
-        ("Edmonton\n976k (event duration)", -113.49, 53.54, 0.98, TEAL, (-104.0, 52.8)),
-        ("Cincinnati\n291k (hourly panel)", -84.51, 39.10, 0.29, AMBER, (-88.0, 30.8)),
-        ("CT 4 cities\n408k (hourly panel)", -72.92, 41.45, 0.41, SLATE, (-77.0, 46.8)),
+        ("Edmonton", -113.49, 53.54, "D", OCHRE, (-109.0, 55.2), "left"),
+        ("San Francisco", -122.42, 37.77, "o", PLUM, (-117.5, 43.2), "left"),
+        ("Los Angeles", -118.24, 34.05, "s", TEAL, (-121.8, 28.0), "right"),
+        ("Cincinnati", -84.51, 39.10, "^", "#2B3138", (-87.5, 31.4), "right"),
+        ("Connecticut", -72.92, 41.45, "^", "#2B3138", (-75.2, 47.2), "right"),
     ]
-    for lbl, lon, lat, mrows, col, (lx, ly) in pts:
-        sz = 20 + 18 * math.log10(mrows * 8 + 1)
-        ax.scatter(lon, lat, s=sz, color=col, ec="white", lw=0.65, zorder=5)
-        ax.plot([lon, lx], [lat, ly], color=SLATE, lw=0.45, zorder=4)
-        ha_a = "right" if lx < lon else "left"
-        ax.text(lx + (0.7 if ha_a == "left" else -0.7), ly, lbl, fontsize=4.7, color=INK, ha=ha_a, va="center")
-    ax.set(xlim=(-142, -59), ylim=(22, 58), xlabel="", ylabel="")
-    ax.set_xlabel(""); ax.set_ylabel("")
-    ax.set_xticks([]); ax.set_yticks([])
-    for sp in ax.spines.values(): sp.set_visible(False)
+    for lbl, lon, lat, mk, col, (lx, ly), ha_a in pts:
+        ax_map.plot([lon, lx], [lat, ly], color=col, lw=0.75, zorder=4)
+        ax_map.scatter([lon], [lat], s=28, marker=mk, color=col, ec="white", lw=0.6, zorder=5)
+        ax_map.text(lx + (0.7 if ha_a == "left" else -0.7), ly, lbl, fontsize=5.8, color=col, ha=ha_a, va="center")
+    ax_map.set(xlim=(-140, -58), ylim=(22, 58))
+    ax_map.axis("off")
 
-    ax1 = fig.add_axes([0.62, 0.61, 0.34, 0.29])
-    ptag(ax1, "b", "SF ambulance hospital turnaround", x_off=-0.16, y_off=1.06)
+    # Jurisdiction summary table underneath map
+    fig.text(0.045, 0.330, "Jurisdiction", fontsize=5.7, color=INK)
+    fig.text(0.275, 0.330, "Records", fontsize=5.7, color=INK, ha="right")
+    fig.text(0.300, 0.330, "Data used", fontsize=5.7, color=INK)
+    hrule(fig, 0.314, 0.020, 0.505, color=SLATE, lw=0.55)
+    trows = [
+        ("San Francisco", "1,429,172", "Turnaround and unit IDs", "o", PLUM),
+        ("Los Angeles", "9,218,156", "Matched arrivals, full file", "s", TEAL),
+        ("Edmonton", "976,232", "Event duration", "D", OCHRE),
+        ("Cincinnati", "291,177", "Hourly panel", "^", "#2B3138"),
+        ("Connecticut", "408,165", "Four hourly panels", "^", "#2B3138"),
+    ]
+    for ri, (jn, rec, du, mk, col) in enumerate(trows):
+        ry = 0.276 - ri * 0.046
+        fig.add_artist(Line2D([0.029], [ry + 0.005], marker=mk, ms=3.5, color=col, ls="none", transform=fig.transFigure))
+        fig.text(0.045, ry, jn, fontsize=5.7, color=INK)
+        fig.text(0.275, ry, rec, fontsize=5.7, color=INK, ha="right")
+        fig.text(0.300, ry, du, fontsize=5.6, color=MUTED)
+        if ri < 4:
+            hrule(fig, ry - 0.017, 0.020, 0.505, color=RULE, lw=0.45)
+    hrule(fig, 0.072, 0.020, 0.505, color=COAST, lw=0.50)
+    fig.text(0.020, 0.036, "Connecticut includes Bridgeport, Hartford, New Haven and Waterbury.", fontsize=5.4, color=MUTED)
+
+    # Panel b: SF hospital turnaround KDE
+    editorial_header(fig, 0.530, 0.940, "b", "Ambulance hospital turnaround")
+    fig.text(0.562, 0.896, "San Francisco  ·  325,155 transports", fontsize=5.8, color=MUTED)
+    ax_s1b = fig.add_axes([0.585, 0.608, 0.388, 0.250])
     ek = mc["sf_ed_kde"]
     xk, yk = np.array(ek["x"]), np.array(ek["density"])
-    ax1.fill_between(xk, 0, yk, color=AMBER, alpha=0.22)
-    ax1.fill_between(xk[xk >= ek["p90"]], 0, yk[xk >= ek["p90"]], color=VERMILION, alpha=0.30)
-    ax1.plot(xk, yk, color=AMBER, lw=1.0)
-    ax1.axvline(ek["mean"], color=INK, ls="--", lw=0.7)
-    ax1.text(ek["mean"] + 2.5, yk.max() * 0.85, f"Mean {ek['mean']:.1f} min", fontsize=4.9, color=INK)
-    ax1.text(ek["p90"] + 2.5, yk.max() * 0.45, f"P90 {ek['p90']:.1f} min", fontsize=4.8, color=VERMILION)
-    ax1.set(xlim=(0, 120), ylim=(0, yk.max() * 1.15), yticks=[], xlabel="Hospital to available (min)")
+    ax_s1b.fill_between(xk, 0, yk, color=PLUM_LT, alpha=0.85, lw=0)
+    ax_s1b.fill_between(xk[xk >= ek["p90"]], 0, yk[xk >= ek["p90"]], color=PLUM, alpha=0.45, lw=0)
+    ax_s1b.plot(xk, yk, color=PLUM, lw=1.25)
+    ax_s1b.axvline(ek["mean"], color=INK, ls="--", lw=0.80)
+    ax_s1b.axvline(ek["p90"], color=PLUM, ls="--", lw=0.80)
+    ax_s1b.text(ek["mean"] + 2.5, yk.max() * 0.96, f"Mean\n{ek['mean']:.1f} min", fontsize=5.6, color=INK, va="top")
+    ax_s1b.text(ek["p90"] + 2.5, yk.max() * 0.56, f"90th percentile\n{ek['p90']:.1f} min", fontsize=5.6, color=PLUM, va="top")
+    ax_s1b.set_yticks([0.00, 0.01, 0.02, 0.03], ["0", "0.01", "0.02", "0.03"])
+    ax_s1b.set_xticks([0, 20, 40, 60, 80, 100, 120])
+    ax_s1b.spines["left"].set_visible(False)
+    ax_s1b.tick_params(axis="y", length=0, pad=3)
+    ax_s1b.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_s1b.set(xlim=(0, 120), ylim=(0, yk.max() * 1.15), xlabel="Hospital arrival to ambulance availability (min)", ylabel="Density")
 
-    ax2 = fig.add_axes([0.62, 0.11, 0.34, 0.29])
-    ptag(ax2, "c", "SF scene handoff gap (n = 199,296)", x_off=-0.16, y_off=1.06)
+    # Panel c: Fire and ambulance arrival gap KDE
+    editorial_header(fig, 0.530, 0.440, "c", "Fire and ambulance arrival gap")
+    fig.text(0.562, 0.396, "San Francisco  ·  199,296 paired arrivals", fontsize=5.8, color=MUTED)
+    ax_s1c = fig.add_axes([0.585, 0.112, 0.388, 0.250])
     sg = mc["sf_gap_kde"]
     xg, ysg = np.array(sg["x"]), np.array(sg["density"])
-    ax2.axvline(0, color=MUTED, ls=":", lw=0.65)
-    ax2.fill_between(xg, 0, ysg, color=MIDNIGHT, alpha=0.18)
-    ax2.plot(xg, ysg, color=MIDNIGHT, lw=1.0, label="SF mean 3.42 min (73.5% >30 s)")
-    ax2.axvline(lafd["paired_all_gap_mean_min"], color=VERMILION, ls="--", lw=0.85, label=f"LA full-file mean {lafd['paired_all_gap_mean_min']:.2f} min")
-    ax2.set(xlim=(-5, 22), ylim=(0, ysg.max() * 1.22), yticks=[], xlabel="Ambulance minus fire arrival (min)")
-    ax2.legend(frameon=False, fontsize=4.5, loc="upper right")
+    ax_s1c.axvline(0, color=SLATE, ls=":", lw=0.70)
+    ax_s1c.fill_between(xg, 0, ysg, color=PLUM_LT, alpha=0.85, lw=0)
+    ax_s1c.plot(xg, ysg, color=PLUM, lw=1.25)
+    ax_s1c.axvline(sg["mean"], color=PLUM, ls="--", lw=0.95)
+    ax_s1c.axvline(lafd["paired_all_gap_mean_min"], color=TEAL, ls=":", lw=1.10)
+    # Clean right-side legend table
+    ax_s1c.plot([6.2, 8.2], [ysg.max() * 0.94, ysg.max() * 0.94], color=PLUM, ls="--", lw=0.95)
+    ax_s1c.text(8.7, ysg.max() * 0.94, "San Francisco mean", fontsize=5.5, color=INK, va="center")
+    ax_s1c.text(24.5, ysg.max() * 0.94, f"{sg['mean']:.2f} min", fontsize=5.5, color=PLUM, va="center", ha="right")
+    ax_s1c.plot([6.2, 8.2], [ysg.max() * 0.80, ysg.max() * 0.80], color=TEAL, ls=":", lw=1.10)
+    ax_s1c.text(8.7, ysg.max() * 0.80, "Los Angeles full-file mean", fontsize=5.5, color=INK, va="center")
+    ax_s1c.text(24.5, ysg.max() * 0.80, f"{lafd['paired_all_gap_mean_min']:.2f} min", fontsize=5.5, color=TEAL, va="center", ha="right")
+    ax_s1c.text(7.2, ysg.max() * 0.44, "Fire crews arrived >30 s earlier\nin 73.5% of San Francisco pairs.",
+                fontsize=5.4, color=MUTED, va="center", ha="left")
+    ax_s1c.set_yticks([0.00, 0.05, 0.10, 0.15], ["0", "0.05", "0.10", "0.15"])
+    ax_s1c.set_xticks([-5, 0, 5, 10, 15, 20, 25], ["−5", "0", "5", "10", "15", "20", "25"])
+    ax_s1c.spines["left"].set_visible(False)
+    ax_s1c.tick_params(axis="y", length=0, pad=3)
+    ax_s1c.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_s1c.set(xlim=(-5, 25), ylim=(0, ysg.max() * 1.15), xlabel="Ambulance arrival minus fire unit arrival (min)", ylabel="Density")
     save_fig(fig, "Fig_S1_Cohort_Overview")
 
-    # --- Fig. S2: Conditional hold-out vs naive prior-year persistence + CAD occupancy ---
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.75), gridspec_kw={"wspace": 0.40})
-    y = np.arange(len(df_hold))
-    ptag(axes[0], "a", "6-city fire >6 min: model vs prior year", x_off=-0.30)
-    for i, r in df_hold.iterrows():
-        axes[0].plot([r["obs_fire_gt6m_pct"], r["des_fire_gt6m_pct"]], [i - 0.12, i - 0.12], color=TEAL, alpha=0.4, lw=1.0)
-        axes[0].plot([r["obs_fire_gt6m_pct"], r["prev_year_pct"]], [i + 0.12, i + 0.12], color=AMBER, alpha=0.4, lw=1.0)
-    axes[0].scatter(df_hold["obs_fire_gt6m_pct"], y, s=22, color=INK, ec="white", lw=0.4, zorder=5, label="Observed test yr")
-    axes[0].scatter(df_hold["des_fire_gt6m_pct"], y - 0.12, s=20, marker="s", color=TEAL, ec="white", lw=0.35, label="Model (MAE 11.8 pp)")
-    axes[0].scatter(df_hold["prev_year_pct"], y + 0.12, s=20, marker="^", color=AMBER, ec="white", lw=0.35, label="Prior yr (MAE 8.2 pp)")
-    axes[0].set_yticks(y, df_hold["city"].tolist(), fontsize=5.3)
-    axes[0].invert_yaxis()
-    axes[0].set(xlim=(6, 79), xlabel="Fire >6 min (%)")
-    axes[0].legend(frameon=False, fontsize=4.3, loc="lower right")
+    # =========================================================================
+    # Fig. S2: Integrated holdout dumbbell + error bars + station occupancy
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 3.75))
+    editorial_header(fig, 0.020, 0.930, "a", "Fire responses over six minutes")
+    editorial_header(fig, 0.388, 0.930, "b", "Absolute error")
+    editorial_header(fig, 0.632, 0.930, "c", "Station occupancy")
 
-    ptag(axes[1], "b", "Absolute error by city (pp)", x_off=-0.18)
-    w = 0.35
-    axes[1].barh(y - w / 2, df_hold["model_err_pp"], height=w, color=TEAL, alpha=0.88, edgecolor="white", linewidth=0.55, label="Conditional DES")
-    axes[1].barh(y + w / 2, df_hold["prev_year_err_pp"], height=w, color=AMBER, alpha=0.88, edgecolor="white", linewidth=0.55, label="Naive prior year")
-    for i, r in df_hold.iterrows():
-        axes[1].text(float(r["model_err_pp"]) + 0.5, i - w / 2, f"{float(r['model_err_pp']):.2f}", va="center", ha="left", fontsize=4.2, color=TEAL)
-        axes[1].text(float(r["prev_year_err_pp"]) + 0.5, i + w / 2, f"{float(r['prev_year_err_pp']):.2f}", va="center", ha="left", fontsize=4.2, color="#8C5619")
-    axes[1].set_yticks(y, [])
-    axes[1].invert_yaxis()
-    axes[1].set(xlim=(0, 33.5), xlabel="Absolute error (pp)")
-    axes[1].text(0.97, 0.04, f"MAE: DES {df_hold['model_err_pp'].mean():.2f} pp\nPrior yr {df_hold['prev_year_err_pp'].mean():.2f} pp",
-                 transform=axes[1].transAxes, ha="right", va="bottom", fontsize=4.15, color=MUTED)
-    axes[1].legend(frameon=False, fontsize=4.3, loc="upper right", bbox_to_anchor=(0.99, 0.80))
+    fig.add_artist(Line2D([0.030], [0.870], marker="o", ms=3.5, color="#2B2430", ls="none", transform=fig.transFigure))
+    fig.text(0.042, 0.865, "Observed test year", fontsize=5.6, color=INK)
+    fig.add_artist(Line2D([0.210], [0.870], marker="s", ms=3.5, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.222, 0.865, "Conditional DES", fontsize=5.6, color=INK)
+    fig.add_artist(Line2D([0.398], [0.870], marker="^", ms=3.8, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.410, 0.865, "Prior-year persistence", fontsize=5.6, color=INK)
+    fig.text(0.642, 0.865, "Model and dispatch records at matched stations", fontsize=5.5, color=MUTED)
 
-    ptag(axes[2], "c", "Station occupancy: CAD vs model", x_off=-0.20)
+    fig.text(0.020, 0.808, "City", fontsize=5.6, color=MUTED)
+    fig.text(0.118, 0.808, "Year", fontsize=5.6, color=MUTED)
+    fig.text(0.262, 0.808, "Share of fire calls (%)", fontsize=5.6, color=MUTED, ha="center")
+    fig.text(0.498, 0.808, "Error (percentage points)", fontsize=5.6, color=MUTED, ha="center")
+    hrule(fig, 0.788, 0.020, 0.605, color=COAST, lw=0.60)
+
+    ax_s2a = fig.add_axes([0.160, 0.258, 0.200, 0.515])
+    ax_s2b = fig.add_axes([0.395, 0.258, 0.200, 0.515])
+    n_c = len(df_hold)
+    for ax in (ax_s2a, ax_s2b):
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0)
+        for i in range(n_c - 1):
+            ax.axhline(i + 0.5, color=RULE, lw=0.55, zorder=0)
+    # Continuous row dividers across labels + a + b
+    for i in range(n_c - 1):
+        ax_s2a.plot([-0.70, 2.22], [i + 0.5, i + 0.5], transform=ax_s2a.get_yaxis_transform(), color=RULE, lw=0.55, clip_on=False)
+
+    w = 0.28
+    for i, r in df_hold.iterrows():
+        fig.text(0.020, 0.740 - i * 0.085, r["city"], fontsize=5.7, color=INK, va="center")
+        fig.text(0.118, 0.740 - i * 0.085, str(int(r["test_year"])), fontsize=5.6, color=MUTED, va="center")
+        obs, des, prv = float(r["obs_fire_gt6m_pct"]), float(r["des_fire_gt6m_pct"]), float(r["prev_year_pct"])
+        # L-shaped connector lines (vertical + horizontal) for crystal-clear reading
+        ax_s2a.plot([obs, obs, des], [i, i - 0.16, i - 0.16], color=TEAL_MID, lw=0.95, zorder=2)
+        ax_s2a.plot([obs, obs, prv], [i, i + 0.16, i + 0.16], color=PLUM_MID, lw=0.95, zorder=2)
+        ax_s2a.scatter([obs], [i], s=18, color="#2B2430", ec="white", lw=0.35, zorder=5)
+        ax_s2a.scatter([des], [i - 0.16], s=17, marker="s", color=TEAL, ec="white", lw=0.3, zorder=4)
+        ax_s2a.scatter([prv], [i + 0.16], s=18, marker="^", color=PLUM, ec="white", lw=0.3, zorder=4)
+
+        me, pe = float(r["model_err_pp"]), float(r["prev_year_err_pp"])
+        rb1 = ax_s2b.barh(i - 0.16, me, height=w, color=TEAL, edgecolor="white", linewidth=0.45, zorder=3)
+        rb2 = ax_s2b.barh(i + 0.16, pe, height=w, color=PLUM, edgecolor="white", linewidth=0.45, zorder=3)
+        rb1[0].set_gid("databar")
+        rb2[0].set_gid("databar")
+        ax_s2b.text(me + 0.65, i - 0.16, f"{me:.2f}", va="center", ha="left", fontsize=5.3, color=TEAL)
+        ax_s2b.text(pe + 0.65, i + 0.16, f"{pe:.2f}", va="center", ha="left", fontsize=5.3, color=PLUM)
+
+    ax_s2a.set_yticks([])
+    ax_s2a.set_xticks([0, 20, 40, 60, 80])
+    ax_s2a.invert_yaxis()
+    ax_s2a.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_s2a.set(xlim=(-2, 82), ylim=(n_c - 0.45, -0.55))
+
+    ax_s2b.set_yticks([])
+    ax_s2b.set_xticks([0, 10, 20, 30])
+    ax_s2b.invert_yaxis()
+    ax_s2b.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_s2b.set(xlim=(0, 34), ylim=(n_c - 0.45, -0.55))
+
+    hrule(fig, 0.195, 0.020, 0.605, color=COAST, lw=0.55)
+    fig.text(0.020, 0.138, "Mean absolute error", fontsize=5.9, color=INK)
+    fig.text(0.020, 0.095, "Equal weight per city", fontsize=5.3, color=MUTED)
+    fig.add_artist(Line2D([0.236], [0.145], marker="s", ms=3.5, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.248, 0.139, "Conditional DES", fontsize=5.5, color=INK)
+    fig.text(0.248, 0.095, f"{df_hold['model_err_pp'].mean():.2f} pp", fontsize=6.6, color=TEAL)
+    fig.add_artist(Line2D([0.422], [0.145], marker="^", ms=3.8, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.434, 0.139, "Prior-year persistence", fontsize=5.5, color=INK)
+    fig.text(0.434, 0.095, f"{df_hold['prev_year_err_pp'].mean():.2f} pp", fontsize=6.6, color=PLUM)
+    fig.text(0.020, 0.042, "DES = discrete-event simulation   ·   pp = percentage points", fontsize=5.3, color=MUTED)
+
+    # Panel c: Station occupancy scatter (x=Simulated, y=Observed CAD -> slope=0.508)
+    ax_s2c = fig.add_axes([0.700, 0.275, 0.268, 0.550])
     sub_eng = df_cad[(df_cad["city"] == "San Francisco") & (df_cad["validation_type"] == "direct_unit_level_engine")]
     sub_et = df_cad[(df_cad["city"] == "San Francisco") & (df_cad["validation_type"] == "direct_unit_level_et64")]
     sub_cin = df_cad[df_cad["city"] == "Cincinnati"]
-    axes[2].scatter(sub_eng["emp_cad_rho_f"], sub_eng["des_rho_f"], s=15, color=TEAL, alpha=0.85, ec="white", lw=0.25, label="SF engine (42 stn, r = 0.93)")
-    axes[2].scatter(sub_et["emp_cad_rho_f"], sub_et["des_rho_f"], s=12, fc="none", ec=VERMILION, lw=0.7, label="SF E/T (64 unit, r = 0.91)")
-    axes[2].scatter(sub_cin["emp_cad_rho_f"], sub_cin["des_p0_rho_f"], s=12, color=MIDNIGHT, marker="^", alpha=0.8, label="Cinc. proxy (26 stn, r = 0.86)")
-    xy_m = 0.34
-    axes[2].plot([0, xy_m], [0, xy_m], color=MUTED, ls="--", lw=0.75, label="1:1 line")
-    sl, ic, _, _, _ = stats.linregress(sub_eng["emp_cad_rho_f"], sub_eng["des_rho_f"])
-    xx = np.linspace(0.01, float(sub_eng["emp_cad_rho_f"].max()), 50)
-    axes[2].plot(xx, sl * xx + ic, color=TEAL, lw=0.95)
-    axes[2].set(xlim=(0, xy_m), ylim=(0, xy_m), xlabel="Observed CAD occupancy", ylabel="DES station occupancy")
-    axes[2].legend(frameon=False, fontsize=4.1, loc="lower right")
+    ax_s2c.plot([0, 0.36], [0, 0.36], color="#554B57", ls="--", lw=0.80, zorder=1)
+    ax_s2c.text(0.275, 0.320, "1:1", fontsize=5.4, color=MUTED, ha="center")
+    ax_s2c.scatter(sub_eng["des_rho_f"], sub_eng["emp_cad_rho_f"], s=15, color=TEAL, alpha=0.88, ec="white", lw=0.25, zorder=4)
+    ax_s2c.scatter(sub_et["des_rho_f"], sub_et["emp_cad_rho_f"], s=16, marker="s", fc="none", ec=PLUM, lw=0.75, zorder=3)
+    ax_s2c.scatter(sub_cin["des_p0_rho_f"], sub_cin["emp_cad_rho_f"], s=13, marker="^", color="#2B2430", ec="white", lw=0.25, zorder=3)
+    sl, ic, r_eng, _, _ = stats.linregress(sub_eng["des_rho_f"], sub_eng["emp_cad_rho_f"])
+    _, r_et = stats.pearsonr(sub_et["des_rho_f"], sub_et["emp_cad_rho_f"])[0], stats.pearsonr(sub_et["des_rho_f"], sub_et["emp_cad_rho_f"])[0]
+    r_cin = float(stats.pearsonr(sub_cin["des_p0_rho_f"], sub_cin["emp_cad_rho_f"])[0])
+    xx = np.linspace(0.01, float(sub_eng["des_rho_f"].max()), 60)
+    ax_s2c.plot(xx, sl * xx + ic, color=TEAL, lw=1.15, zorder=5)
+    ax_s2c.text(0.05, 0.94, "SF engine fit", transform=ax_s2c.transAxes, fontsize=5.6, color=TEAL, va="top")
+    ax_s2c.text(0.05, 0.85, f"Slope = {sl:.3f}", transform=ax_s2c.transAxes, fontsize=5.5, color=MUTED, va="top")
+    ax_s2c.set_xticks([0.0, 0.1, 0.2, 0.3], ["0", "0.10", "0.20", "0.30"])
+    ax_s2c.set_yticks([0.0, 0.1, 0.2, 0.3], ["0", "0.10", "0.20", "0.30"])
+    ax_s2c.spines["left"].set_visible(False)
+    ax_s2c.tick_params(axis="y", length=0, pad=3)
+    ax_s2c.grid(color=GRID, lw=0.45, zorder=0)
+    ax_s2c.set(xlim=(0, 0.365), ylim=(0, 0.365), xlabel="Simulated occupancy", ylabel="Observed CAD occupancy")
+
+    # Aligned bottom legend under Panel c
+    leg_c = [
+        ("o", TEAL, TEAL, "SF engines (42 permanent units)", f"$r$ = {r_eng:.3f}"),
+        ("s", "none", PLUM, "SF engines and trucks (64 units)", f"$r$ = {r_et:.3f}"),
+        ("^", "#2B2430", "#2B2430", "Cincinnati proxy (26 stations)", f"$r$ = {r_cin:.3f}"),
+    ]
+    for li, (mk, mfc, mec, txt, rtxt) in enumerate(leg_c):
+        ly = 0.135 - li * 0.045
+        fig.add_artist(Line2D([0.650], [ly + 0.005], marker=mk, ms=3.5, mfc=mfc, mec=mec, mew=0.8, ls="none", transform=fig.transFigure))
+        fig.text(0.664, ly, txt, fontsize=5.4, color=INK)
+        fig.text(0.972, ly, rtxt, fontsize=5.4, color=TEAL if li == 0 else (PLUM if li == 1 else "#2B2430"), ha="right")
     save_fig(fig, "Fig_S2_Holdout_And_Occupancy")
 
-    # --- Fig. S3: Complete 13-lag distributed-lag curves (6 US cities + Edmonton duration) ---
-    fig, axes = plt.subplots(2, 4, figsize=(7.2, 4.1), gridspec_kw={"hspace": 0.56, "wspace": 0.42})
+    # =========================================================================
+    # Fig. S3: 2x3 six US cities (plum) + Edmonton (teal) + structured note block
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 5.75))
     c_list = ["San Francisco", "Cincinnati", "New Haven", "Hartford", "Waterbury", "Bridgeport"]
+    x_cols = [0.068, 0.398, 0.728]
+    y_rows = [0.715, 0.432]
+    pw, ph = 0.246, 0.168
     for i, ck in enumerate(c_list):
-        ax = axes.flat[i]
+        ri, ci = divmod(i, 3)
+        ax = fig.add_axes([x_cols[ci], y_rows[ri], pw, ph])
+        editorial_header(fig, x_cols[ci] - 0.045 if ci == 0 else x_cols[ci] - 0.022, y_rows[ri] + ph + 0.056,
+                         chr(ord("a") + i), ck, size_letter=9.2, size_title=7.8)
         sub = df_6c[(df_6c["spec"] == "baseline") & (df_6c["city"] == ck)].sort_values("lag")
-        ax.axhline(0, color=MUTED, ls="--", lw=0.45)
-        ax.axvline(0, color=VERMILION, ls=":", lw=0.6)
-        ax.fill_between(sub["lag"], sub["lo95"], sub["hi95"], color=MIDNIGHT, alpha=0.14)
-        ax.plot(sub["lag"], sub["beta"], "-o", ms=1.9, lw=0.95, color=MIDNIGHT)
         wp = float(sub["pre_wald_p_6df"].iloc[0])
         l0 = float(sub.loc[sub["lag"] == 0, "beta"].iloc[0])
-        ax.set_title(f"{ck} ({l0:+.2f} pp, pre P = {wp:.2f})", fontsize=4.7, loc="left", pad=3.5, fontweight="regular", color=INK)
-        ax.text(-0.22, 1.05, chr(ord("a") + i), transform=ax.transAxes, fontsize=8.0, fontweight="regular", color=INK)
-        if i in (0, 4):
-            ax.set_ylabel("Fire >6 min (pp)")
-        if i >= 4:
-            ax.set_xlabel("Lag (h)")
-        ax.set_xticks([-6, -3, 0, 3, 6])
-    # Edmonton duration benchmark
-    ax = axes.flat[6]
+        ax.text(0.0, 1.13, f"Lag 0   {l0:+.2f} pp", transform=ax.transAxes, fontsize=5.5, color=PLUM, ha="left")
+        ax.text(1.0, 1.13, f"Lead test  P = {wp:.2f}", transform=ax.transAxes, fontsize=5.4, color=MUTED, ha="right")
+        ax.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
+        ax.axvline(0, color=SLATE, ls=":", lw=0.70, zorder=1)
+        ax.fill_between(sub["lag"], sub["lo95"], sub["hi95"], color=PLUM_LT, alpha=0.95, lw=0, zorder=2)
+        ax.plot(sub["lag"], sub["beta"], "-o", ms=2.4, lw=1.05, color=PLUM, mec="white", mew=0.25, zorder=4)
+        ax.set_xticks([-6, -3, 0, 3, 6], ["−6", "−3", "0", "+3", "+6"], fontsize=5.5)
+        ax.set_yticks([-1, 0, 1], ["−1", "0", "1"], fontsize=5.5)
+        ax.spines["left"].set_visible(False)
+        ax.tick_params(axis="y", length=0, pad=2.5)
+        ax.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+        ax.set(xlim=(-6.4, 6.4), ylim=(-1.45, 1.50))
+        if ci == 0:
+            ax.set_ylabel("Fire >6 min (pp)", fontsize=5.8)
+    fig.text(0.520, 0.368, "Lag in hours (fire call hour − medical call hour)", fontsize=6.0, color=INK, ha="center")
+
+    hrule(fig, 0.338, 0.020, 0.980)
+
+    # Panel g: Edmonton event duration (open square at reference -1 h)
+    editorial_header(fig, 0.023, 0.296, "g", "Edmonton event duration", size_letter=9.2, size_title=7.8)
+    ax_g = fig.add_axes([0.072, 0.075, 0.338, 0.165])
     ed_es = edm["event_study_med_surge_to_fire_dur_min"]
     elags = np.arange(-6, 7)
-    eb = [ed_es["lags"][str(int(l))]["beta"] for l in elags]
-    ese = [ed_es["lags"][str(int(l))]["se"] for l in elags]
-    ax.axhline(0, color=MUTED, ls="--", lw=0.45)
-    ax.fill_between(elags, np.array(eb) - 1.96 * np.array(ese), np.array(eb) + 1.96 * np.array(ese), color=TEAL, alpha=0.18)
-    ax.plot(elags, eb, "-s", ms=1.9, lw=0.95, color=TEAL)
-    ax.set_title("Edmonton duration (P = 0.94)", fontsize=5.2, loc="left", pad=3.5, fontweight="regular", color=TEAL)
-    ax.text(-0.22, 1.05, "g", transform=ax.transAxes, fontsize=8.0, fontweight="regular", color=INK)
-    ax.set_xlabel("Lag (h)"); ax.set_ylabel("Event duration (min)"); ax.set_xticks([-6, -3, 0, 3, 6])
-    axes.flat[7].axis("off")
-    axes.flat[7].text(0.05, 0.55, "All 13 lags (-6 to +6 h)\nestimated simultaneously\nwith no omitted lag -1.\n\nHour-of-week & year-month\nabsorbed; calendar-day\n(~24 h block) clustered SEs.\n\nEdmonton logs event\nduration (not arrival time).",
-                      fontsize=4.9, color=MUTED, va="center", ha="left")
+    eb = np.array([float(ed_es["lags"][str(int(l))]["beta"]) for l in elags])
+    ese = np.array([float(ed_es["lags"][str(int(l))]["se"]) for l in elags])
+    ax_g.text(0.0, 1.13, f"Lag 0   +{float(ed_es['lag0']['beta']):.3f} min", transform=ax_g.transAxes, fontsize=5.5, color=TEAL, ha="left")
+    ax_g.text(1.0, 1.13, f"Lag 0 test  P = {float(ed_es['lag0']['p']):.3f}", transform=ax_g.transAxes, fontsize=5.4, color=MUTED, ha="right")
+    ax_g.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
+    ax_g.axvline(0, color=SLATE, ls=":", lw=0.70, zorder=1)
+    left_m = elags <= -2
+    right_m = elags >= 0
+    ax_g.fill_between(elags[left_m], eb[left_m] - 1.96 * ese[left_m], eb[left_m] + 1.96 * ese[left_m], color=TEAL_LT, alpha=0.95, lw=0)
+    ax_g.fill_between(elags[right_m], eb[right_m] - 1.96 * ese[right_m], eb[right_m] + 1.96 * ese[right_m], color=TEAL_LT, alpha=0.95, lw=0)
+    ax_g.plot(elags[left_m], eb[left_m], "-s", ms=2.5, lw=1.05, color=TEAL, mec="white", mew=0.25, zorder=4)
+    ax_g.plot(elags[right_m], eb[right_m], "-s", ms=2.5, lw=1.05, color=TEAL, mec="white", mew=0.25, zorder=4)
+    ax_g.scatter([-1], [0.0], s=18, marker="s", fc="white", ec=TEAL, lw=1.0, zorder=5)
+    ax_g.set_xticks([-6, -3, 0, 3, 6], ["−6", "−3", "0", "+3", "+6"], fontsize=5.5)
+    ax_g.set_yticks([-0.1, 0.0, 0.1, 0.2], ["−0.1", "0", "0.1", "0.2"], fontsize=5.5)
+    ax_g.spines["left"].set_visible(False)
+    ax_g.tick_params(axis="y", length=0, pad=2.5)
+    ax_g.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+    ax_g.set(xlim=(-6.4, 6.4), ylim=(-0.15, 0.22), xlabel="Lag (h)", ylabel="Event duration (min)")
+
+    # Bottom-right structured explanatory notes
+    fig.add_artist(Line2D([0.448, 0.468], [0.300, 0.300], color=PLUM, lw=1.1, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.458], [0.300], marker="o", ms=3.2, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.474, 0.295, "Six US cities", fontsize=5.8, color=INK)
+    fig.add_artist(Line2D([0.625, 0.645], [0.300, 0.300], color=TEAL, lw=1.1, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.635], [0.300], marker="s", ms=3.2, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.651, 0.295, "Edmonton", fontsize=5.8, color=INK)
+    fig.add_artist(Rectangle((0.802, 0.292), 0.022, 0.015, fc="#DDE1E5", ec="none", transform=fig.transFigure))
+    fig.text(0.830, 0.295, "95% CI bands", fontsize=5.8, color=INK)
+
+    fig.text(0.448, 0.245, "US cities (a–f)", fontsize=5.7, color=PLUM)
+    fig.text(0.448, 0.218, "Change in the share of fire arrivals over 6 min per SD of medical calls.\nAll 13 lags enter jointly. The lead test covers hours −6 to −1.",
+             fontsize=5.4, color=MUTED, va="top", linespacing=1.35)
+    fig.text(0.448, 0.148, "Edmonton (g)", fontsize=5.7, color=TEAL)
+    fig.text(0.448, 0.121, "The outcome is event duration. The open square marks the reference\nhour (−1 h). The lag-zero estimate is relative to that hour.",
+             fontsize=5.4, color=MUTED, va="top", linespacing=1.35)
+    fig.text(0.448, 0.056, "Model", fontsize=5.7, color=INK)
+    fig.text(0.448, 0.029, "Fixed effects for hour of week and year × month. Standard errors\nare clustered by calendar day.",
+             fontsize=5.4, color=MUTED, va="top", linespacing=1.35)
     save_fig(fig, "Fig_S3_SixCity_13Lag_Curves")
 
-    # --- Fig. S4: 128-network residuals, 228-state NETWORK-LEVEL SC-HMF vs DES parity & speedup ---
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.7), gridspec_kw={"wspace": 0.42})
+    # =========================================================================
+    # Fig. S4: Horizontal residual boxplots + network occupancy + log runtime
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 4.75))
     p = d4["atlas_fit"]["hill_rho_f"]
     c50, h = float(p["c50"]), float(p["h"])
     df128["pred"] = (df128["contagion_c3"] ** h) / (c50 ** h + df128["contagion_c3"] ** h)
     df128["resid"] = df128["delta_rho_rel"] - df128["pred"]
+    rmse = float(np.sqrt(np.mean(df128["resid"] ** 2)))
+
+    editorial_header(fig, 0.020, 0.945, "a", "Hill-fit residuals by network family")
+    fig.text(0.052, 0.902, "768 states across 128 networks", fontsize=5.8, color=MUTED)
+    fig.text(0.578, 0.902, f"$R^2$ = {p['R2']:.3f}    RMSE = {rmse:.3f}", fontsize=5.7, color=INK, ha="right")
+
+    ax_s4a = fig.add_axes([0.130, 0.455, 0.450, 0.420])
     fams = ["Monocentric", "Polycentric", "Grid", "SmallWorld", "ScaleFree", "Sprawl", "Real_City"]
-    flbls = ["Mono", "Poly", "Grid", "SW", "SF", "Sprawl", "Real"]
+    flbls = ["Monocentric", "Polycentric", "Grid", "Small-world", "Scale-free", "Sprawl", "City models"]
     data_r = [df128[df128["family"] == f]["resid"].to_numpy() for f in fams]
-    ptag(axes[0], "a", "Hill-fit residuals (768 states)", x_off=-0.22)
-    axes[0].axhline(0, color=MUTED, ls="--", lw=0.6)
-    _bp_kw = {"tick_labels": flbls} if tuple(int(x) for x in matplotlib.__version__.split(".")[:2]) >= (3, 9) else {"labels": flbls}
-    axes[0].boxplot(data_r, showfliers=True, flierprops=dict(markersize=2.0, markeredgecolor=SLATE),
-                    medianprops=dict(color=VERMILION, lw=1.0), boxprops=dict(lw=0.65, color=MIDNIGHT), **_bp_kw)
-    axes[0].set_ylabel("Observed minus fit (rel. occ.)")
-    axes[0].tick_params(axis="x", labelsize=4.5, rotation=0)
+    ax_s4a.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    ax_s4a.axhline(5.5, color=RULE, lw=0.65, zorder=0)
+    bp_kw = {"tick_labels": [""] * len(flbls)} if tuple(int(x) for x in matplotlib.__version__.split(".")[:2]) >= (3, 9) else {"labels": [""] * len(flbls)}
+    bp = ax_s4a.boxplot(
+        data_r, vert=False, patch_artist=True, showfliers=True, widths=0.45,
+        medianprops=dict(color=INK, lw=1.0), whiskerprops=dict(lw=0.75, color=TEAL),
+        capprops=dict(lw=0.75, color=TEAL), flierprops=dict(marker="o", markersize=2.8, markerfacecolor="none", markeredgecolor=PLUM, mew=0.7),
+        **bp_kw,
+    )
+    for bi, box in enumerate(bp["boxes"]):
+        if bi < 6:
+            box.set(facecolor="#B2D3CE", edgecolor=TEAL, linewidth=0.75)
+        else:
+            box.set(facecolor="#DFB5C6", edgecolor=PLUM, linewidth=0.75)
+            for wi in (2 * bi, 2 * bi + 1):
+                bp["whiskers"][wi].set_color(PLUM)
+                bp["caps"][wi].set_color(PLUM)
+    # Highlight LA's three largest positive outliers with diamonds + labels
+    la_top = df128[df128["family"] == "Real_City"].nlargest(3, "resid").sort_values("resid")
+    for _, row_o in la_top.iterrows():
+        rv = float(row_o["resid"])
+        ax_s4a.scatter([rv], [7], s=18, marker="D", color=PLUM, ec="white", lw=0.3, zorder=5)
+        ax_s4a.text(rv, 6.58, f"+{rv:.3f}", fontsize=5.3, color=PLUM, ha="center", va="bottom")
+    ax_s4a.text(0.124, 5.95, "Los Angeles  ·  three largest residuals", fontsize=5.4, color=PLUM, ha="center", va="center")
 
-    ptag(axes[1], "b", "Network-level parity (228 states)", x_off=-0.22)
+    for yi, fl in enumerate(flbls):
+        ax_s4a.text(-0.04, yi + 1, fl, transform=ax_s4a.get_yaxis_transform(), ha="right", va="center",
+                    fontsize=5.8, color=PLUM if yi == 6 else INK)
+    ax_s4a.text(0.078, 2.35, "Synthetic networks", fontsize=5.6, color=TEAL, ha="left")
+    ax_s4a.text(0.078, 2.95, "120 states per family (20 networks)", fontsize=5.3, color=MUTED, ha="left")
+    ax_s4a.text(0.078, 3.95, "City models", fontsize=5.6, color=PLUM, ha="left")
+    ax_s4a.text(0.078, 4.55, "48 states across 8 cities", fontsize=5.3, color=MUTED, ha="left")
+
+    ax_s4a.invert_yaxis()
+    ax_s4a.set_yticks([])
+    ax_s4a.set_xticks([-0.03, 0.0, 0.03, 0.06, 0.09, 0.12, 0.15, 0.18],
+                      ["−0.03", "0", "0.03", "0.06", "0.09", "0.12", "0.15", "0.18"], fontsize=5.5)
+    ax_s4a.spines["left"].set_visible(False)
+    ax_s4a.tick_params(axis="x", length=0, pad=3)
+    ax_s4a.set(xlim=(-0.035, 0.200), ylim=(7.55, 0.45), xlabel="Normalized occupancy rise minus Hill prediction")
+
+    # Panel b: Network occupancy parity
+    editorial_header(fig, 0.625, 0.945, "b", "Network occupancy")
     sub_p = df128.dropna(subset=["des_rho_f_full"])
-    axes[1].scatter(sub_p["rho_f_full"], sub_p["des_rho_f_full"], s=11, color=TEAL, alpha=0.72, ec="white", lw=0.2)
-    mx = float(max(sub_p["rho_f_full"].max(), sub_p["des_rho_f_full"].max())) * 1.06
-    axes[1].plot([0, mx], [0, mx], color=MUTED, ls="--", lw=0.75)
-    r_par, _ = stats.pearsonr(sub_p["rho_f_full"], sub_p["des_rho_f_full"])
-    axes[1].text(0.05, 0.94, f"r = {r_par:.3f}\n(aggregate network\noccupancy)", transform=axes[1].transAxes, va="top", fontsize=4.6, color=INK)
-    axes[1].set(xlim=(0, mx), ylim=(0, mx), xlabel="SC-HMF network occ.", ylabel="DES network occ.")
+    r_par = float(stats.pearsonr(sub_p["rho_f_full"], sub_p["des_rho_f_full"])[0])
+    fig.text(0.658, 0.902, "228 paired states", fontsize=5.8, color=MUTED)
+    fig.text(0.972, 0.902, f"$r$ = {r_par:.3f}", fontsize=5.8, color=INK, ha="right")
 
-    ptag(axes[2], "c", "Single-thread runtime (10-seed yr)", x_off=-0.22)
-    sp_cities = ["Cincinnati\n(26 stn)", "San Francisco\n(45 stn)", "Los Angeles\n(106 stn)"]
-    hmf_ms = [3.9, 13.4, 16.4]
-    des_ms = [195.5, 586.6, 1637.3]
-    xs = np.arange(3)
-    axes[2].bar(xs - 0.18, hmf_ms, width=0.34, color=TEAL, edgecolor="white", linewidth=0.55, label="SC-HMF")
-    axes[2].bar(xs + 0.18, des_ms, width=0.34, color=MIDNIGHT, edgecolor="white", linewidth=0.55, label="DES")
-    axes[2].set_yscale("log")
-    for xi, (hm, dm) in enumerate(zip(hmf_ms, des_ms)):
-        axes[2].text(xi, dm * 1.25, f"{dm/hm:.0f}×", ha="center", va="bottom", fontsize=4.7, color=VERMILION)
-    axes[2].set_xticks(xs, sp_cities, fontsize=4.9)
-    axes[2].set(ylim=(1, 5000), ylabel="Wall time (ms, log scale)")
-    axes[2].legend(frameon=False, fontsize=4.5, loc="upper left")
+    ax_s4b = fig.add_axes([0.695, 0.455, 0.275, 0.420])
+    ax_s4b.plot([0, 0.8], [0, 0.8], color="#554B57", ls="--", lw=0.80, zorder=1)
+    syn_p = sub_p[~sub_p["is_real_city"]]
+    real_p = sub_p[sub_p["is_real_city"]]
+    ax_s4b.scatter(syn_p["rho_f_full"], syn_p["des_rho_f_full"], s=11, color=TEAL, alpha=0.82, ec="white", lw=0.25, label="Synthetic", zorder=3)
+    ax_s4b.scatter(real_p["rho_f_full"], real_p["des_rho_f_full"], s=14, marker="D", color=PLUM, alpha=0.90, ec="white", lw=0.25, label="City model", zorder=4)
+    la_pt = real_p.nlargest(1, "des_rho_f_full").iloc[0]
+    ax_s4b.text(float(la_pt["rho_f_full"]), float(la_pt["des_rho_f_full"]) - 0.045, "Los Angeles", fontsize=5.4, color=PLUM, ha="center", va="top")
+    ax_s4b.text(0.67, 0.62, "Equality", fontsize=5.4, color=MUTED, rotation=40, ha="center", va="center")
+    ax_s4b.set_xticks([0.0, 0.2, 0.4, 0.6, 0.8])
+    ax_s4b.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8])
+    ax_s4b.spines["left"].set_visible(False)
+    ax_s4b.tick_params(axis="y", length=0, pad=2.5)
+    ax_s4b.grid(color=GRID, lw=0.45, zorder=0)
+    ax_s4b.legend(frameon=False, loc="upper left", fontsize=5.5, handletextpad=0.25)
+    ax_s4b.set(xlim=(0, 0.82), ylim=(0, 0.82), xlabel="SC-HMF network occupancy", ylabel="DES network occupancy")
+
+    hrule(fig, 0.340, 0.020, 0.980)
+
+    # Panel c: Full-width log-scale runtime dumbbell table
+    editorial_header(fig, 0.020, 0.296, "c", "Single-thread runtime",
+                     right_text="Annual evaluation with 10 simulation seeds", right_x=0.980)
+    fig.text(0.020, 0.252, "City", fontsize=5.7, color=INK)
+    fig.text(0.185, 0.252, "Stations", fontsize=5.7, color=INK, ha="right")
+    fig.text(0.450, 0.252, "Wall time (ms, log scale)", fontsize=5.7, color=MUTED, ha="center")
+    fig.add_artist(Line2D([0.728], [0.257], marker="s", ms=3.5, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.740, 0.252, "SC-HMF", fontsize=5.7, color=INK)
+    fig.add_artist(Line2D([0.840], [0.257], marker="o", ms=3.5, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.852, 0.252, "DES", fontsize=5.7, color=INK)
+    fig.text(0.978, 0.252, "Speedup", fontsize=5.7, color=INK, ha="right")
+    hrule(fig, 0.236, 0.020, 0.980, color=COAST, lw=0.55)
+
+    ax_s4c = fig.add_axes([0.215, 0.068, 0.470, 0.155])
+    rt_rows = [
+        ("Cincinnati", 26, 3.9, 195.5),
+        ("San Francisco", 45, 13.4, 586.6),
+        ("Los Angeles", 106, 16.4, 1637.3),
+    ]
+    for ri, (cn, nst, hm, dm) in enumerate(rt_rows):
+        ax_s4c.plot([hm, dm], [ri, ri], color=CONNECT, lw=1.7, zorder=2)
+        ax_s4c.scatter([hm], [ri], s=26, marker="s", color=TEAL, ec="white", lw=0.35, zorder=4)
+        ax_s4c.scatter([dm], [ri], s=26, marker="o", color=PLUM, ec="white", lw=0.35, zorder=4)
+        ry = 0.068 + 0.155 * ((2.45 - ri) / 2.95)
+        fig.text(0.020, ry, cn, fontsize=5.8, color=INK, va="center")
+        fig.text(0.180, ry, str(nst), fontsize=5.8, color=INK, ha="right", va="center")
+        fig.text(0.790, ry, f"{hm:.1f}", fontsize=5.8, color=TEAL, ha="right", va="center")
+        fig.text(0.888, ry, f"{dm:,.1f}", fontsize=5.8, color=PLUM, ha="right", va="center")
+        fig.text(0.978, ry, f"{dm / hm:.0f}×", fontsize=5.9, color=INK, ha="right", va="center")
+        if ri < 2:
+            hrule(fig, ry - 0.026, 0.020, 0.980, color=RULE, lw=0.45)
+
+    ax_s4c.set_xscale("log")
+    ax_s4c.set_yticks([])
+    ax_s4c.set_xticks([2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000],
+                      ["2", "5", "10", "20", "50", "100", "200", "500", "1,000", "2,000"], fontsize=5.4)
+    ax_s4c.invert_yaxis()
+    ax_s4c.spines["left"].set_visible(False)
+    ax_s4c.spines["bottom"].set_visible(False)
+    ax_s4c.tick_params(axis="x", length=0, pad=2)
+    ax_s4c.grid(axis="x", which="major", color=GRID, lw=0.50, zorder=0)
+    ax_s4c.set(xlim=(1.6, 2600), ylim=(2.45, -0.50))
     save_fig(fig, "Fig_S4_Atlas_Residuals_Speedup")
 
-    # --- Fig. S5: Submodular CELF rollout + SF top-50% station map + surge amplification ---
-    fig = plt.figure(figsize=(7.2, 2.75))
-    ax = fig.add_axes([0.075, 0.17, 0.27, 0.70])
-    ptag(ax, "a", "Submodular CELF rollout", x_off=-0.22)
+    # =========================================================================
+    # Fig. S5: CELF rollout + SF priority map + ALS first arrival surge table
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 4.95))
+    editorial_header(fig, 0.020, 0.945, "a", "Submodular CELF rollout")
+    fig.add_artist(Line2D([0.048, 0.068], [0.900, 0.900], color=TEAL, lw=1.15, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.058], [0.900], marker="o", ms=3.2, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.074, 0.895, "Eight-city mean", fontsize=5.5, color=INK)
+    fig.add_artist(Line2D([0.188, 0.208], [0.900, 0.900], color="#A8B0B8", lw=0.9, transform=fig.transFigure))
+    fig.text(0.214, 0.895, "Individual cities", fontsize=5.5, color=INK)
+    fig.add_artist(Rectangle((0.320, 0.893), 0.020, 0.013, fc=TEAL_LT, ec="none", transform=fig.transFigure))
+    fig.text(0.346, 0.895, "Interquartile range", fontsize=5.5, color=INK)
+
+    ax_s5a = fig.add_axes([0.070, 0.495, 0.405, 0.365])
     for _, sub in dfc.groupby("city"):
-        ax.plot(sub["pct_stations"], sub["cum_celf_share"] * 100.0, color=COAST, lw=0.75)
+        ax_s5a.plot(sub["pct_stations"], sub["cum_celf_share"] * 100.0, color="#B8BFC7", lw=0.75, zorder=1)
     cm = dfc.groupby("pct_stations")["cum_celf_share"].mean() * 100.0
     cq25 = dfc.groupby("pct_stations")["cum_celf_share"].quantile(0.25) * 100.0
     cq75 = dfc.groupby("pct_stations")["cum_celf_share"].quantile(0.75) * 100.0
-    ax.fill_between(cm.index, cq25, cq75, color=MIDNIGHT, alpha=0.14)
-    ax.plot(cm.index, cm.values, "-o", color=MIDNIGHT, lw=1.25, ms=2.6, mec="white", mew=0.3)
-    ax.axvline(50, color=SLATE, ls=":", lw=0.7)
-    ax.text(54, 60, f"50% stations:\n{float(cm.loc[50]):.1f}% mean\n(71.0–96.7%)", fontsize=4.6, color=MIDNIGHT)
-    ax.set(xlim=(8, 102), ylim=(15, 105), xlabel="Stations equipped (%)", ylabel="Time-utility gain (%)")
+    ax_s5a.fill_between(cm.index, cq25, cq75, color=TEAL_LT, alpha=0.90, lw=0, zorder=2)
+    ax_s5a.plot(cm.index, cm.values, "-o", color=TEAL, lw=1.45, ms=3.5, mec="white", mew=0.4, zorder=4)
+    ax_s5a.axvline(50, color=MUTED, ls=":", lw=0.80, zorder=3)
+    ax_s5a.scatter([50], [float(cm.loc[50])], s=38, fc="white", ec=TEAL, lw=1.35, zorder=6)
+    ax_s5a.text(55, 62, "At 50% coverage", fontsize=5.8, color=INK)
+    ax_s5a.text(55, 52, f"{float(cm.loc[50]):.1f}% mean gain", fontsize=6.2, color=TEAL)
+    ax_s5a.text(55, 42, "71.0–96.7% across cities", fontsize=5.5, color=MUTED)
+    ax_s5a.set_xticks([10, 20, 30, 40, 50, 75, 100])
+    ax_s5a.set_yticks([20, 40, 60, 80, 100])
+    ax_s5a.spines["left"].set_visible(False)
+    ax_s5a.tick_params(axis="y", length=0, pad=2.5)
+    ax_s5a.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_s5a.set(xlim=(8, 102), ylim=(15, 105), xlabel="Stations equipped (%)", ylabel="Time-utility gain (%)")
 
-    ax_m = fig.add_axes([0.39, 0.14, 0.22, 0.75])
-    ptag(ax_m, "b", "SF CELF top-50% stations", x_off=-0.06, y_off=1.03)
+    # Panel b: SF CELF priority stations
+    editorial_header(fig, 0.518, 0.945, "b", "Priority stations in San Francisco")
+    ax_s5b = fig.add_axes([0.512, 0.455, 0.315, 0.455])
     sf_gj = gpd.read_file(GEO_DIR / "sf_census_tracts_2020.geojson")
     sf_gj["GEOID"] = sf_gj["GEOID"].astype(str).str.strip().str.zfill(11)
-    sf_land = sf_gj[~sf_gj["GEOID"].isin({"06075990100", "06075990200", "06075980401", "06075017903"})]
-    sf_land.plot(ax=ax_m, color=PARCHMENT, edgecolor="white", linewidth=0.2)
+    sf_land = sf_gj[~sf_gj["GEOID"].isin(OFFSHORE_SF)]
+    sf_land.plot(ax=ax_s5b, color="#E4E6E8", edgecolor="white", linewidth=0.22)
     celf_d = mc["sf_celf"]
     top_set = set(celf_d["top50_indices"])
     slat, slon = np.array(celf_d["station_lat"]), np.array(celf_d["station_lon"])
     oth = [i for i in range(len(slat)) if i not in top_set]
     top = list(celf_d["top50_indices"])
-    ax_m.scatter(slon[oth], slat[oth], s=13, color="white", ec=SLATE, lw=0.65, label="23 deferred")
-    ax_m.scatter(slon[top], slat[top], s=21, color=TEAL, ec="white", lw=0.4, label="22 CELF top-50%")
-    ax_m.set(xlim=(-122.52, -122.352), ylim=(37.69, 37.813), xlabel="", ylabel="")
-    ax_m.set_xlabel(""); ax_m.set_ylabel("")
-    ax_m.set_aspect(1.0 / math.cos(math.radians(37.76)))
-    ax_m.set_xticks([]); ax_m.set_yticks([])
-    for sp in ax_m.spines.values(): sp.set_visible(False)
-    ax_m.legend(frameon=False, fontsize=4.6, loc="lower right")
+    ax_s5b.scatter(slon[oth], slat[oth], s=22, fc="white", ec="#4A545E", lw=0.85, zorder=4)
+    ax_s5b.scatter(slon[top], slat[top], s=25, fc=TEAL, ec="white", lw=0.45, zorder=5)
+    ax_s5b.set(xlim=(-122.522, -122.352), ylim=(37.705, 37.836))
+    ax_s5b.set_aspect(1.0 / math.cos(math.radians(37.76)))
+    ax_s5b.axis("off")
 
-    ax_r = fig.add_axes([0.70, 0.17, 0.27, 0.70])
-    ptag(ax_r, "c", "Surge amplification (+min)", x_off=-0.30)
-    sec_arms = [("Separate (P0)", "Separate"), ("ED relief + P0", "ED relief"), ("+20% Amb + P0", "+20% amb."), ("Coupled-SCOR ($0 HW)", "SCOR"), ("Synergy (SCOR + ED)", "Synergy")]
+    # Sidebar legend
+    fig.text(0.840, 0.840, "45 fire stations", fontsize=5.9, color=INK)
+    hrule(fig, 0.822, 0.840, 0.978, color=RULE, lw=0.55)
+    fig.add_artist(Line2D([0.846], [0.778], marker="o", ms=3.8, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.858, 0.773, "CELF priority", fontsize=5.6, color=TEAL)
+    fig.text(0.976, 0.773, str(len(top)), fontsize=5.8, color=TEAL, ha="right")
+    fig.add_artist(Line2D([0.846], [0.720], marker="o", ms=3.8, mfc="white", mec="#4A545E", mew=0.85, ls="none", transform=fig.transFigure))
+    fig.text(0.858, 0.715, "Deferred", fontsize=5.6, color=MUTED)
+    fig.text(0.976, 0.715, str(len(oth)), fontsize=5.8, color=MUTED, ha="right")
+    hrule(fig, 0.688, 0.840, 0.978, color=RULE, lw=0.55)
+    fig.text(0.840, 0.648, "Top half selected\nby rollout rank", fontsize=5.4, color=INK, va="top", linespacing=1.30)
+    fig.add_artist(Line2D([0.840, 0.878], [0.552, 0.552], color=INK, lw=0.95, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.840, 0.840], [0.552, 0.558], color=INK, lw=0.95, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.878, 0.878], [0.552, 0.558], color=INK, lw=0.95, transform=fig.transFigure))
+    fig.text(0.885, 0.548, "2 km", fontsize=5.3, color=MUTED)
+
+    hrule(fig, 0.412, 0.020, 0.980)
+
+    # Panel c: Full-width ALS first arrival dumbbell table
+    editorial_header(fig, 0.020, 0.366, "c", "ALS first arrival under acute surge",
+                     right_text="Eight-city means in minutes", right_x=0.980)
+    fig.text(0.020, 0.320, "Dispatch strategy", fontsize=5.7, color=INK)
+    fig.text(0.228, 0.320, "Time to first arrival (min)", fontsize=5.7, color=INK)
+    fig.add_artist(Line2D([0.688], [0.325], marker="o", ms=3.5, mfc="white", mec="#554B57", mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.700, 0.320, "Baseline", fontsize=5.7, color=INK)
+    fig.add_artist(Line2D([0.785], [0.325], marker="s", ms=3.5, color=PLUM, ls="none", transform=fig.transFigure))
+    fig.text(0.797, 0.320, "Acute surge", fontsize=5.7, color=INK)
+    fig.text(0.978, 0.320, "Change", fontsize=5.7, color=INK, ha="right")
+    hrule(fig, 0.304, 0.020, 0.980, color=COAST, lw=0.55)
+
+    ax_s5c = fig.add_axes([0.225, 0.088, 0.440, 0.205])
+    sec_arms = [
+        ("Separate (P0)", "Separate"),
+        ("ED relief + P0", "Separate + ED relief"),
+        ("+20% Amb + P0", "Separate + 20% ambulances"),
+        ("Coupled-SCOR ($0 HW)", "Coupled-SCOR"),
+        ("Synergy (SCOR + ED)", "SCOR + ED relief (Synergy)"),
+    ]
     ba = dfp[dfp["regime"] == "Baseline"].groupby("arm")["als_first_resp_min"].mean()
     sa = dfp[dfp["regime"] == "ED_Surge"].groupby("arm")["als_first_resp_min"].mean()
     for i, (ak, lbl) in enumerate(sec_arms):
         vb, vs = float(ba.loc[ak]), float(sa.loc[ak])
         dv = vs - vb
-        col = VERMILION if dv >= 1.0 else TEAL
-        ax_r.plot([vb, vs], [i, i], color=COAST, lw=1.4)
-        ax_r.scatter([vb], [i], s=22, fc="white", ec=MIDNIGHT, lw=0.85, zorder=4)
-        ax_r.scatter([vs], [i], s=24, fc=col, ec="white", lw=0.35, zorder=5)
-        ax_r.text(12.2, i, f"+{dv:.2f}", va="center", ha="right", fontsize=4.8, color=col)
-    ax_r.set_yticks(range(len(sec_arms)), [x[1] for x in sec_arms], fontsize=5.1)
-    ax_r.invert_yaxis()
-    ax_r.set(xlim=(2.5, 12.6), xlabel="ALS first arrival (min)")
+        ax_s5c.plot([vb, vs], [i, i], color=CONNECT, lw=1.6, zorder=2)
+        ax_s5c.scatter([vb], [i], s=23, fc="white", ec="#554B57", lw=0.95, zorder=4)
+        ax_s5c.scatter([vs], [i], s=21, marker="s", fc=PLUM, ec="white", lw=0.35, zorder=5)
+        ry = 0.088 + 0.205 * ((4.45 - i) / 4.95)
+        fig.text(0.020, ry, lbl, fontsize=5.7, color=TEAL if "Coupled" in lbl else INK, va="center")
+        fig.text(0.768, ry, f"{vb:.2f}", fontsize=5.7, color=INK, ha="right", va="center")
+        fig.text(0.878, ry, f"{vs:.2f}", fontsize=5.7, color=INK, ha="right", va="center")
+        fig.text(0.978, ry, f"+{dv:.2f}", fontsize=5.7, color=PLUM if dv >= 1.0 else TEAL, ha="right", va="center")
+        if i < 4:
+            hrule(fig, ry - 0.021, 0.020, 0.980, color=RULE, lw=0.45)
+
+    ax_s5c.set_yticks([])
+    ax_s5c.set_xticks([4, 5, 6, 7, 8])
+    ax_s5c.invert_yaxis()
+    ax_s5c.spines["left"].set_visible(False)
+    ax_s5c.spines["bottom"].set_visible(False)
+    ax_s5c.tick_params(axis="x", length=0, pad=2)
+    ax_s5c.grid(axis="x", color=GRID, lw=0.50, zorder=0)
+    ax_s5c.set(xlim=(3.8, 8.8), ylim=(4.45, -0.50))
+    fig.text(0.020, 0.028, "Changes use unrounded means. Increases of at least one minute appear in plum in the final column.",
+             fontsize=5.3, color=MUTED)
     save_fig(fig, "Fig_S5_CELF_And_SurgeAmp")
 
-    # --- Fig. S6: SCOR hyperparameter grid, alpha sweep & sub-30% Pareto frontier ---
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.7), gridspec_kw={"wspace": 0.42})
+    # =========================================================================
+    # Fig. S6: Plum 5x5 heatmap (alpha_loc!) + ALS decay + Surge Pareto frontier
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 3.25))
+    editorial_header(fig, 0.020, 0.920, "a", "Shadow-price sensitivity")
+    editorial_header(fig, 0.348, 0.920, "b", "ALS time-utility decay")
+    editorial_header(fig, 0.672, 0.920, "c", "Surge Pareto frontier")
+    fig.text(0.052, 0.858, "San Francisco  ·  Fire responses >6 min (%)", fontsize=5.6, color=MUTED)
+    fig.text(0.380, 0.858, "San Francisco  ·  Five decay rates", fontsize=5.6, color=MUTED)
+    fig.text(0.704, 0.858, "Eight-city means  ·  Acute ED surge", fontsize=5.6, color=MUTED)
+
+    ax_s6a = fig.add_axes([0.072, 0.168, 0.238, 0.635])
     hp = pd.DataFrame(d4["sensitivity"]["hyperparam_5x5"])
     piv = hp.pivot(index="scor_local_alpha", columns="scor_shadow_scale", values="fire_gt6m_pct")
-    ptag(axes[0], "a", "SF shadow-price 5x5 grid", x_off=-0.22)
-    axes[0].imshow(piv.to_numpy(), cmap="YlOrRd", aspect="auto", vmin=32.5, vmax=37.5)
-    axes[0].set_xticks(range(len(piv.columns)), [f"{x:.3f}" for x in piv.columns], fontsize=4.3, rotation=0)
-    axes[0].set_yticks(range(len(piv.index)), [f"{x:.1f}" for x in piv.index], fontsize=4.8)
-    axes[0].set(xlabel="Shadow scale", ylabel="Local feedback $\\alpha_{\\mathrm{loc}}$")
-    for r_i in range(piv.shape[0]):
-        for c_i in range(piv.shape[1]):
-            val = float(piv.iloc[r_i, c_i])
-            axes[0].text(c_i, r_i, f"{val:.1f}", ha="center", va="center", fontsize=4.2,
-                         color="white" if val >= 35.9 else INK)
+    cmap_hm = LinearSegmentedColormap.from_list("plum_hm", [(0.0, "#F6EBF0"), (0.45, "#D9A8BC"), (0.78, "#9B3D63"), (1.0, "#4F1930")])
+    arr = piv.to_numpy()
+    ax_s6a.imshow(arr, cmap=cmap_hm, aspect="auto", vmin=33.3, vmax=37.0)
+    # White cell borders
+    for k in range(piv.shape[0] + 1):
+        ax_s6a.axhline(k - 0.5, color="white", lw=1.2)
+    for k in range(piv.shape[1] + 1):
+        ax_s6a.axvline(k - 0.5, color="white", lw=1.2)
+    for ri in range(piv.shape[0]):
+        for ci in range(piv.shape[1]):
+            val = float(arr[ri, ci])
+            ax_s6a.text(ci, ri, f"{val:.1f}", ha="center", va="center", fontsize=5.8,
+                        color="white" if val >= 35.0 else INK)
+    ax_s6a.set_xticks(range(len(piv.columns)), [f"{x:.3f}" for x in piv.columns], fontsize=5.3, rotation=0)
+    ax_s6a.set_yticks(range(len(piv.index)), [f"{x:.1f}" for x in piv.index], fontsize=5.5)
+    for sp in ax_s6a.spines.values():
+        sp.set_visible(False)
+    ax_s6a.tick_params(length=0, pad=3)
+    # FIX: distinguish alpha_loc from Panel b's clinical alpha!
+    ax_s6a.set(xlabel="Shadow scale", ylabel=r"Local feedback $\alpha_{\mathrm{loc}}$")
 
+    ax_s6b = fig.add_axes([0.398, 0.168, 0.238, 0.635])
     al = pd.DataFrame(d4["sensitivity"]["clinical_alpha_sweep"])
-    ptag(axes[1], "b", "Clinical decay α sweep (SF)", x_off=-0.22)
     for arm_key, mk, col, lbl, ls in [
-        ("Coupled-SCOR", "D", TEAL, "SCOR", "-"),
-        ("Full FR", "o", VERMILION, "Full FR", "-"),
-        ("Separate", "^", SLATE, "Separate", "--"),
+        ("Coupled-SCOR", "s", TEAL, "Coupled-SCOR", "-"),
+        ("Full FR", "o", PLUM, "Full FR", "-"),
+        ("Separate", "^", "#554B57", "Separate", "--"),
     ]:
         sa = al[al["arm"].str.contains(arm_key.split()[0], case=False, na=False)].sort_values("alpha_als_per_min")
         if len(sa) > 0:
-            axes[1].plot(sa["alpha_als_per_min"], sa["als_survival"], f"{ls}{mk}", ms=2.6, color=col, label=lbl)
-    axes[1].set(xlabel="ALS decay $\\alpha$ ($\\mathrm{min}^{-1}$)", ylabel="Mean time utility")
-    axes[1].legend(frameon=False, fontsize=4.5, loc="upper right")
+            ax_s6b.plot(sa["alpha_als_per_min"], sa["als_survival"], f"{ls}{mk}", ms=3.2, lw=1.2, color=col,
+                        mec="white", mew=0.35, label=lbl, zorder=4)
+    ax_s6b.set_xticks([0.07, 0.10, 0.14, 0.18, 0.22])
+    ax_s6b.set_yticks([0.2, 0.3, 0.4, 0.5, 0.6, 0.7])
+    ax_s6b.spines["left"].set_visible(False)
+    ax_s6b.tick_params(axis="y", length=0, pad=2.5)
+    ax_s6b.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_s6b.set(xlabel=r"ALS decay rate $\alpha$ (min$^{-1}$)", ylabel="Mean ALS time utility")
+    ax_s6b.legend(frameon=False, fontsize=5.6, loc="upper right", handletextpad=0.35)
 
-    ptag(axes[2], "c", "ED surge Pareto frontier", x_off=-0.22)
+    ax_s6c = fig.add_axes([0.728, 0.168, 0.242, 0.635])
     fr = pd.read_csv(ORIG_RES / "step4_scor_ablation_frontier.csv")
     fr_m = fr.groupby(["controller", "scor_shadow_scale"], as_index=False)[["fire_gt6m_pct", "als_survival"]].mean()
-    for arm_n, col, mk in [("Full FR (P2)", VERMILION, "o"), ("Partial FR + Res2", AMBER, "^"), ("Coupled-SCOR ($0 HW)", TEAL, "D")]:
+    ax_s6c.scatter(fr_m["fire_gt6m_pct"], fr_m["als_survival"], s=14, color="#9D969C", ec="white", lw=0.3, alpha=0.85, label="Ablation sweep", zorder=3)
+    for arm_n, col, mk, txt, dx, dy, ha_a in [
+        ("Partial FR + Res2", OCHRE, "^", "Partial FR + reserve", 0.0, -0.0012, "center"),
+        ("Coupled-SCOR ($0 HW)", TEAL, "s", "Coupled-SCOR", 0.0, 0.0014, "center"),
+        ("Full FR (P2)", PLUM, "o", "Full FR", -0.18, 0.0, "right"),
+    ]:
         row = dfp[(dfp["regime"] == "ED_Surge") & (dfp["arm"] == arm_n)]
-        axes[2].scatter([row["fire_gt6m_pct"].mean()], [row["als_survival"].mean()], s=28, color=col, marker=mk, ec="white", lw=0.4, label=arm_n.replace(" ($0 HW)", ""), zorder=5)
-    axes[2].scatter(fr_m["fire_gt6m_pct"], fr_m["als_survival"], s=10, color=SLATE, alpha=0.5, label="Ablation sweep")
-    axes[2].set(xlabel="Fire >6 min (%)", ylabel="Mean ALS time utility")
-    axes[2].legend(frameon=False, fontsize=4.2, loc="lower left")
+        xv, yv = float(row["fire_gt6m_pct"].mean()), float(row["als_survival"].mean())
+        ax_s6c.scatter([xv], [yv], s=32, color=col, marker=mk, ec="white", lw=0.45, zorder=5)
+        ax_s6c.text(xv + dx, yv + dy, txt, fontsize=5.4, color=col, ha=ha_a, va="top" if dy < 0 else ("bottom" if dy > 0 else "center"))
+    ax_s6c.set_xticks([28, 29, 30, 31, 32])
+    ax_s6c.set_yticks([0.645, 0.650, 0.655, 0.660])
+    ax_s6c.spines["left"].set_visible(False)
+    ax_s6c.tick_params(axis="y", length=0, pad=2.5)
+    ax_s6c.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_s6c.set(xlim=(27.9, 32.5), ylim=(0.643, 0.6645), xlabel="Fire responses >6 min (%)", ylabel="Mean ALS time utility")
+    ax_s6c.legend(frameon=False, fontsize=5.4, loc="upper right", handletextpad=0.25)
     save_fig(fig, "Fig_S6_SCOR_Sensitivity_Pareto")
 
-    # --- Fig. S7: 227-station SVI occupancy & shadow-price scatters + DES perturbation ---
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.65), gridspec_kw={"wspace": 0.40})
+    # =========================================================================
+    # Fig. S7: 3 clean scatters (occupancy, shadow price, DES validation)
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 3.60))
     us = st[st["city"] != "Edmonton"].copy()
-    us["rho_c"] = us["station_rho_f"] - us.groupby("city")["station_rho_f"].transform("mean")
+    us["rho_c_pp"] = (us["station_rho_f"] - us.groupby("city")["station_rho_f"].transform("mean")) * 100.0
     us["pi_c"] = us["shadow_pi_f"] - us.groupby("city")["shadow_pi_f"].transform("mean")
-    ptag(axes[0], "a", "Centered occupancy vs SVI", x_off=-0.22)
-    axes[0].scatter(us["svi"], us["rho_c"], s=7.5, color=VERMILION, alpha=0.45, lw=0)
-    sl, ic, rv, _, _ = stats.linregress(us["svi"], us["rho_c"])
-    xx = np.linspace(0, 1, 50)
-    axes[0].plot(xx, sl * xx + ic, color=INK, lw=1.0)
-    axes[0].text(0.05, 0.94, f"$r = {rv:+.2f}$\n$P_{{\\mathrm{{perm}}}} = 10^{{-4}}$", transform=axes[0].transAxes, va="top", fontsize=4.6)
-    axes[0].set(xlabel="2022 CDC SVI", ylabel="Centered occupancy $\\Delta\\rho_f$")
-
-    ptag(axes[1], "b", "Centered shadow price vs SVI", x_off=-0.22)
-    axes[1].scatter(us["svi"], us["pi_c"], s=7.5, color=MIDNIGHT, alpha=0.45, lw=0)
-    sl2, ic2, rv2, _, _ = stats.linregress(us["svi"], us["pi_c"])
-    axes[1].plot(xx, sl2 * xx + ic2, color=INK, lw=1.0)
     svi_res = d4["us_7city_svi_deserts"]
-    axes[1].text(0.05, 0.94, f"$r = {svi_res['within_city_pearson_r']:+.2f}$\n$P_{{\\mathrm{{adj}}}} = {svi_res['demand_adjusted_svi_p']:.2f}$", transform=axes[1].transAxes, va="top", fontsize=4.6)
-    axes[1].set(xlabel="2022 CDC SVI", ylabel="Centered shadow price $\\Delta\\Pi_f$")
 
-    ptag(axes[2], "c", "SF analytical vs DES perturbation", x_off=-0.22)
+    editorial_header(fig, 0.020, 0.920, "a", "Fire station occupancy")
+    editorial_header(fig, 0.348, 0.920, "b", "Conditional shadow price")
+    editorial_header(fig, 0.672, 0.920, "c", "Shadow price validation")
+    fig.text(0.052, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
+    fig.text(0.380, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
+    fig.text(0.704, 0.858, "45 stations in San Francisco", fontsize=5.6, color=MUTED)
+
+    ax_s7a = fig.add_axes([0.072, 0.245, 0.238, 0.520])
+    sl, ic, rv, _, _ = stats.linregress(us["svi"], us["rho_c_pp"])
+    xx = np.linspace(0, 1, 50)
+    ax_s7a.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
+    ax_s7a.scatter(us["svi"], us["rho_c_pp"], s=11, color=PLUM_MID, alpha=0.60, ec="white", lw=0.2, zorder=3)
+    ax_s7a.plot(xx, sl * xx + ic, color=PLUM, lw=1.35, zorder=4)
+    fig.text(0.052, 0.805, fmt_minus(f"$r$ = {rv:+.2f}           $P_{{\\mathrm{{perm}}}}$ = $10^{{-4}}$"), fontsize=5.7, color=PLUM)
+    ax_s7a.set_xticks([0, 0.25, 0.50, 0.75, 1], ["0", "0.25", "0.50", "0.75", "1"])
+    ax_s7a.set_yticks([-10, 0, 10, 20, 30, 40])
+    ax_s7a.spines["left"].set_visible(False)
+    ax_s7a.tick_params(axis="y", length=0, pad=2.5)
+    ax_s7a.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+    ax_s7a.set(xlim=(-0.03, 1.03), ylim=(-16, 41), xlabel="2022 CDC SVI", ylabel="Occupancy vs. city mean (pp)")
+
+    ax_s7b = fig.add_axes([0.398, 0.245, 0.238, 0.520])
+    sl2, ic2, _, _, _ = stats.linregress(us["svi"], us["pi_c"])
+    ax_s7b.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
+    ax_s7b.scatter(us["svi"], us["pi_c"], s=11, color=TEAL_MID, alpha=0.60, ec="white", lw=0.2, zorder=3)
+    ax_s7b.plot(xx, sl2 * xx + ic2, color=TEAL, lw=1.35, zorder=4)
+    fig.text(0.380, 0.805, fmt_minus(f"$r_{{\\mathrm{{within}}}}$ = {svi_res['within_city_pearson_r']:+.2f}        $P_{{\\mathrm{{adj}}}}$ = {svi_res['demand_adjusted_svi_p']:.2f}"),
+             fontsize=5.7, color=TEAL)
+    ax_s7b.set_xticks([0, 0.25, 0.50, 0.75, 1], ["0", "0.25", "0.50", "0.75", "1"])
+    ax_s7b.set_yticks([-4, -2, 0, 2, 4])
+    ax_s7b.spines["left"].set_visible(False)
+    ax_s7b.tick_params(axis="y", length=0, pad=2.5)
+    ax_s7b.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+    ax_s7b.set(xlim=(-0.03, 1.03), ylim=(-5.1, 4.1), xlabel="2022 CDC SVI", ylabel=r"Shadow price vs. city mean ($\Delta\Pi_f$)")
+
+    ax_s7c = fig.add_axes([0.728, 0.245, 0.242, 0.520])
     spv = pd.read_csv(ORIG_RES / "shadow_price_des_validation.csv")
-    xcol = "hmf_full_pi_f"
-    ycol = "des_pi_gt6m_mean"
-    axes[2].scatter(spv[xcol], spv[ycol], s=14, color=TEAL, alpha=0.82, ec="white", lw=0.25)
-    mv = float(max(spv[xcol].max(), spv[ycol].max())) * 1.1
-    axes[2].plot([0, mv], [0, mv], color=MUTED, ls="--", lw=0.75)
-    r_sp, _ = stats.pearsonr(spv[xcol], spv[ycol])
-    axes[2].text(0.05, 0.94, f"r = {r_sp:.3f}\n45 SF stations", transform=axes[2].transAxes, va="top", fontsize=4.6)
-    axes[2].set(xlabel="Analytical shadow price", ylabel="Paired DES shadow price")
+    xcol, ycol = "hmf_full_pi_f", "des_pi_gt6m_mean"
+    mv = 3.25
+    ax_s7c.plot([0, mv], [0, mv], color="#554B57", ls="--", lw=0.80, zorder=1)
+    ax_s7c.scatter(spv[xcol], spv[ycol], s=18, marker="D", color="#5B4457", alpha=0.88, ec="white", lw=0.3, zorder=4)
+    r_sp = float(stats.pearsonr(spv[xcol], spv[ycol])[0])
+    fig.text(0.704, 0.805, f"$r$ = {r_sp:.3f}", fontsize=5.8, color=INK)
+    fig.add_artist(Line2D([0.822, 0.848], [0.812, 0.812], color="#554B57", ls="--", lw=0.85, transform=fig.transFigure))
+    fig.text(0.854, 0.805, "Equality", fontsize=5.5, color=MUTED)
+    ax_s7c.set_xticks([0, 1, 2, 3])
+    ax_s7c.set_yticks([0, 1, 2, 3])
+    ax_s7c.spines["left"].set_visible(False)
+    ax_s7c.tick_params(axis="y", length=0, pad=2.5)
+    ax_s7c.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+    ax_s7c.set(xlim=(-0.12, mv), ylim=(-0.55, mv), xlabel="Analytical shadow price", ylabel="Paired DES shadow price")
+
+    hrule(fig, 0.118, 0.020, 0.980, color=COAST, lw=0.55)
+    fig.text(0.020, 0.072, "a, b", fontsize=5.5, color=INK)
+    fig.text(0.062, 0.072, "Each point represents one station. Solid lines show linear fits to the plotted values. SVI is the Social Vulnerability Index.", fontsize=5.4, color=MUTED)
+    fig.text(0.020, 0.032, "b", fontsize=5.5, color=INK)
+    fig.text(0.062, 0.032, "The correlation centers both variables by city. The adjusted test controls for fire and medical call rates.", fontsize=5.4, color=MUTED)
     save_fig(fig, "Fig_S7_SVI_Shadow_Perturbation")
 
-    # --- Fig. S8: Weather/holiday robustness, lead checks & parameterized high-load SF daily scenarios ---
-    fig = plt.figure(figsize=(7.2, 2.8))
-    ax_a = fig.add_axes([0.15, 0.17, 0.24, 0.70])
-    ptag(ax_a, "a", "Weather, holiday & lead checks", x_off=-0.55)
+    # =========================================================================
+    # Fig. S8: Forest table + vertical delta waterfall + broken-axis trade-off
+    # =========================================================================
+    fig = plt.figure(figsize=(7.3, 5.45))
+    df_6p = pd.read_csv(RES / "six_city_pooled_13lag.csv")
+    editorial_header(fig, 0.020, 0.945, "a", "Weather, holiday and lead checks across six US cities",
+                     right_text="Pooled random-effects estimates from the 13-lag model", right_x=0.980)
+
+    fig.text(0.020, 0.896, "Specification", fontsize=5.7, color=INK)
+    fig.text(0.478, 0.896, "Change in fire responses >6 min (pp per SD of medical calls)", fontsize=5.7, color=INK, ha="center")
+    fig.text(0.790, 0.896, "Estimate", fontsize=5.7, color=INK, ha="right")
+    fig.text(0.978, 0.896, "95% CI", fontsize=5.7, color=INK, ha="right")
+    hrule(fig, 0.878, 0.020, 0.980, color=COAST, lw=0.55)
+
     pb0 = df_6p[(df_6p["spec"] == "baseline") & (df_6p["lag"] == 0)].iloc[0]
     pw0 = df_6p[(df_6p["spec"] == "weather_holiday") & (df_6p["lag"] == 0)].iloc[0]
     pl3 = df_6p[(df_6p["spec"] == "weather_holiday") & (df_6p["lag"] == -3)].iloc[0]
     pl6 = df_6p[(df_6p["spec"] == "weather_holiday") & (df_6p["lag"] == -6)].iloc[0]
     rr = [
-        ("Baseline (13-lag)", float(pb0["beta_re"]), float(pb0["ci95_low"]), float(pb0["ci95_high"]), VERMILION, False),
-        ("+Weather & holiday", float(pw0["beta_re"]), float(pw0["ci95_low"]), float(pw0["ci95_high"]), TEAL, False),
-        ("Lead t + 3 h", float(pl3["beta_re"]), float(pl3["ci95_low"]), float(pl3["ci95_high"]), SLATE, True),
-        ("Lead t + 6 h", float(pl6["beta_re"]), float(pl6["ci95_low"]), float(pl6["ci95_high"]), SLATE, True),
+        ("Baseline at lag zero", float(pb0["beta_re"]), float(pb0["ci95_low"]), float(pb0["ci95_high"]), PLUM, "D", False),
+        ("Weather and holidays at lag zero", float(pw0["beta_re"]), float(pw0["ci95_low"]), float(pw0["ci95_high"]), TEAL, "D", False),
+        ("Adjusted lead at t + 3 h", float(pl3["beta_re"]), float(pl3["ci95_low"]), float(pl3["ci95_high"]), "#554B57", "s", True),
+        ("Adjusted lead at t + 6 h", float(pl6["beta_re"]), float(pl6["ci95_low"]), float(pl6["ci95_high"]), "#554B57", "s", True),
     ]
-    ax_a.axvline(0, color=MUTED, ls="--", lw=0.55)
-    for i, (nm, b, lo, hi, col, is_l) in enumerate(rr):
-        ax_a.errorbar(b, i, xerr=[[b - lo], [hi - b]], fmt="o" if is_l else "D", ms=3.8, color=col, mfc="white" if is_l else col, ecolor=col, elinewidth=1.0, capsize=1.8)
-        ax_a.text(hi + 0.03, i, f"{b:+.2f}", va="center", fontsize=4.8, color=col)
-    ax_a.set_yticks(range(len(rr)), [x[0] for x in rr], fontsize=5.1)
-    ax_a.invert_yaxis()
-    ax_a.set(xlim=(-0.38, 1.00), xlabel="Pooled RE shift (pp)")
+    ax_s8a = fig.add_axes([0.268, 0.678, 0.425, 0.185])
+    ax_s8a.axvline(0, color=MUTED, ls="--", lw=0.65, zorder=1)
+    for i, (nm, b, lo, hi, col, mk, is_l) in enumerate(rr):
+        ax_s8a.errorbar(b, i, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.8, color=col,
+                        mfc="white" if is_l else col, ecolor=col, elinewidth=1.1,
+                        markeredgewidth=0.95 if is_l else 0.4, capsize=2.0, zorder=4)
+        ry = 0.678 + 0.185 * ((3.45 - i) / 3.95)
+        fig.text(0.020, ry, nm, fontsize=5.7, color=col if not is_l else INK, va="center")
+        fig.text(0.790, ry, fmt_minus(f"{b:+.2f}"), fontsize=5.7, color=col, ha="right", va="center")
+        fig.text(0.978, ry, fmt_minus(f"[{lo:.2f}, {hi:.2f}]"), fontsize=5.6, color=col if not is_l else MUTED, ha="right", va="center")
+        if i == 1:
+            hrule(fig, ry - 0.023, 0.020, 0.980, color=COAST, lw=0.50)
+        elif i in (0, 2):
+            hrule(fig, ry - 0.023, 0.020, 0.980, color=RULE, lw=0.45)
 
-    ax_b = fig.add_axes([0.48, 0.17, 0.25, 0.70])
-    ptag(ax_b, "b", "SF high-load daily scenarios", x_off=-0.34)
+    ax_s8a.set_yticks([])
+    ax_s8a.set_xticks([-0.2, 0.0, 0.2, 0.4, 0.6, 0.8], ["−0.2", "0", "0.2", "0.4", "0.6", "0.8"], fontsize=5.5)
+    ax_s8a.invert_yaxis()
+    ax_s8a.spines["left"].set_visible(False)
+    ax_s8a.tick_params(axis="x", length=0, pad=2)
+    ax_s8a.grid(axis="x", color=GRID, lw=0.45, zorder=0)
+    ax_s8a.set(xlim=(-0.36, 0.86), ylim=(3.45, -0.50))
+    fig.text(0.020, 0.618, "Adjusted estimates control for ERA5 weather and US holidays. Leads use medical call volume 3 or 6 hours after the fire alarm.",
+             fontsize=5.4, color=MUTED)
+
+    hrule(fig, 0.592, 0.020, 0.980)
+
+    # Panel b: High-load SF vertical delta waterfall
+    editorial_header(fig, 0.020, 0.548, "b", "High-load scenarios in San Francisco")
+    fig.add_artist(Line2D([0.026], [0.505], marker="o", ms=3.5, mfc="white", mec=PLUM, mew=0.9, ls="none", transform=fig.transFigure))
+    fig.text(0.038, 0.500, "Full FR", fontsize=5.6, color=PLUM)
+    fig.add_artist(Line2D([0.122], [0.505], marker="s", ms=3.5, color=TEAL, ls="none", transform=fig.transFigure))
+    fig.text(0.134, 0.500, "Coupled-SCOR", fontsize=5.6, color=TEAL)
+    fig.add_artist(Rectangle((0.260, 0.498), 0.020, 0.015, fc=TEAL_LT, ec="none", transform=fig.transFigure))
+    fig.add_artist(Line2D([0.260, 0.280], [0.513, 0.513], color=PLUM, lw=0.8, transform=fig.transFigure))
+    fig.add_artist(Line2D([0.260, 0.280], [0.498, 0.498], color=TEAL, lw=0.8, transform=fig.transFigure))
+    fig.text(0.286, 0.500, "Δ (pp)", fontsize=5.6, color=TEAL)
+    fig.text(0.578, 0.500, "Simulated fire responses >6 min (%)", fontsize=5.4, color=MUTED, ha="right")
+
+    ax_s8b = fig.add_axes([0.062, 0.172, 0.516, 0.282])
+    df_cr = df_cr.copy().reset_index(drop=True)
+    df_cr["year"] = df_cr["date"].str[:4]
+    month_map = {"01": "Jan", "02": "Feb", "10": "Oct", "12": "Dec"}
+    dlbls = [f"{month_map.get(d[5:7], d[5:7])} {int(d[8:10])}" for d in df_cr["date"]]
+
+    # Year bracket headers across top
+    year_groups = []
+    for yr, grp in df_cr.groupby("year", sort=False):
+        i0, i1 = int(grp.index.min()), int(grp.index.max())
+        year_groups.append((yr, i0, i1))
+        ax_s8b.plot([i0 - 0.35, i1 + 0.35], [50.7, 50.7], color=COAST, lw=0.75, clip_on=False)
+        ax_s8b.text((i0 + i1) * 0.5, 51.1, yr, fontsize=5.6, color=INK, ha="center", va="bottom", clip_on=False)
+        if i0 > 0:
+            ax_s8b.axvline(i0 - 0.5, color=RULE, ls=":", lw=0.65, zorder=0)
+
     for i, r in df_cr.iterrows():
         fv, sv = float(r["full_fire_gt6m"]), float(r["scor_fire_gt6m"])
-        ax_b.plot([sv, fv], [i, i], color=COAST, lw=1.15)
-        ax_b.scatter([fv], [i], s=20, fc="white", ec=VERMILION, lw=0.9, label="Full FR" if i == 0 else "")
-        ax_b.scatter([sv], [i], s=20, fc=TEAL, ec="white", lw=0.35, label="Coupled-SCOR" if i == 0 else "")
-        ax_b.text(fv + 0.55, i, f"{sv - fv:+.2f}".replace("-", "−"), va="center", ha="left", fontsize=4.1, color=TEAL)
-    ax_b.set_yticks(range(len(df_cr)), [f"{r['date']} ({r['obs_ed_mean_min']:.0f} m)" for _, r in df_cr.iterrows()], fontsize=4.7)
-    ax_b.invert_yaxis()
-    ax_b.set(xlim=(33.5, 55.0), xlabel="Fire >6 min (%)")
-    ax_b.legend(frameon=False, fontsize=4.4, loc="lower left")
+        dv = sv - fv
+        ax_s8b.add_patch(Rectangle((i - 0.38, sv), 0.76, fv - sv, fc=TEAL_LT, ec="none", alpha=0.90, zorder=1))
+        ax_s8b.plot([i - 0.38, i + 0.38], [fv, fv], color=PLUM, lw=0.85, zorder=2)
+        ax_s8b.plot([i - 0.38, i + 0.38], [sv, sv], color=TEAL, lw=0.85, zorder=2)
+        ax_s8b.scatter([i], [fv], s=22, fc="white", ec=PLUM, lw=1.0, zorder=4)
+        ax_s8b.scatter([i], [sv], s=18, marker="s", fc=TEAL, ec="white", lw=0.35, zorder=4)
+        ax_s8b.text(i, fv + 0.65, f"{fv:.1f}", ha="center", va="bottom", fontsize=5.1, color=PLUM)
+        ax_s8b.text(i, sv - 0.65, f"{sv:.1f}", ha="center", va="top", fontsize=5.1, color=TEAL)
+        ax_s8b.text(i, (fv + sv) * 0.5, fmt_minus(f"{dv:+.2f}"), ha="center", va="center", fontsize=5.0, color=TEAL)
 
-    ax_c = fig.add_axes([0.80, 0.17, 0.17, 0.70])
-    ptag(ax_c, "c", "10-scenario mean", x_off=-0.28)
+    ax_s8b.set_xticks(range(len(df_cr)), dlbls, fontsize=5.1, color=INK)
+    ax_s8b.set_yticks([35, 40, 45, 50])
+    ax_s8b.spines["left"].set_visible(False)
+    ax_s8b.tick_params(axis="y", length=0, pad=3)
+    ax_s8b.tick_params(axis="x", length=0, pad=4)
+    ax_s8b.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+    ax_s8b.set(xlim=(-0.55, len(df_cr) - 0.45), ylim=(34.0, 50.2))
+
+    # ED turnaround numeric row + Mean summary strip
+    hrule(fig, 0.125, 0.020, 0.578, color=RULE, lw=0.50)
+    fig.text(0.020, 0.098, "ED", fontsize=5.4, color=MUTED)
+    for i, r in df_cr.iterrows():
+        fx = 0.062 + ((i + 0.55) / (len(df_cr) - 0.10)) * 0.516
+        fig.text(fx, 0.098, f"{float(r['obs_ed_mean_min']):.1f}", fontsize=5.1, color=MUTED, ha="center")
+    hrule(fig, 0.080, 0.020, 0.578, color=COAST, lw=0.50)
     ca = s6["sf_worst10_crisis_agg"]
-    for nm, xv, yv, mk, col, off in [
-        ("Sep", ca["mean_sep_fire_gt6m"], ca["mean_sep_als_surv"], "o", SLATE, (5, 2)),
-        ("Full", ca["mean_full_fire_gt6m"], ca["mean_full_als_surv"], "o", VERMILION, (-18, -11)),
-        ("SCOR", ca["mean_scor_fire_gt6m"], ca["mean_scor_als_surv"], "D", TEAL, (5, -8)),
-        ("Syn.", ca["mean_syn_fire_gt6m"], ca["mean_syn_als_surv"], "D", MIDNIGHT, (5, 4)),
-    ]:
-        ax_c.scatter([xv], [yv], s=28, marker=mk, fc=col, ec="white", lw=0.4, zorder=5)
-        ax_c.annotate(nm, (xv, yv), xytext=off, textcoords="offset points", fontsize=4.8, color=col)
-    ax_c.annotate("", xy=(ca["mean_scor_fire_gt6m"], ca["mean_scor_als_surv"]),
-                  xytext=(ca["mean_full_fire_gt6m"], ca["mean_full_als_surv"]),
-                  arrowprops=dict(arrowstyle="-|>", lw=0.95, color=TEAL))
-    ax_c.set(xlim=(27.5, 48.5), ylim=(0.06, 0.64), xlabel="Fire >6 min (%)", ylabel="Mean ALS utility")
+    fig.text(0.020, 0.052, "Mean", fontsize=5.5, color=INK)
+    fig.text(0.090, 0.052, f"ED  {ca['mean_obs_ed_mean_min']:.1f} min", fontsize=5.4, color=MUTED)
+    fig.text(0.228, 0.052, f"Full FR  {ca['mean_full_fire_gt6m']:.2f}%", fontsize=5.4, color=PLUM)
+    fig.text(0.362, 0.052, f"Coupled-SCOR  {ca['mean_scor_fire_gt6m']:.2f}%", fontsize=5.4, color=TEAL)
+    fig.text(0.578, 0.052, fmt_minus(f"Δ  −{ca['scor_vs_full_fire_drop_pp']:.2f} pp"), fontsize=5.4, color=TEAL, ha="right")
+    fig.text(0.020, 0.017, "ED = observed mean ambulance turnaround (min).   Δ = SCOR − Full FR (pp).", fontsize=5.2, color=MUTED)
+
+    # Panel c: Broken y-axis means across 10 scenarios
+    editorial_header(fig, 0.610, 0.548, "c", "Means across ten scenarios")
+    fig.text(0.612, 0.500, "The arrow shows the shift from Full FR to Coupled-SCOR.", fontsize=5.4, color=MUTED)
+
+    ax_top = fig.add_axes([0.678, 0.258, 0.295, 0.215])
+    ax_bot = fig.add_axes([0.678, 0.105, 0.295, 0.118])
+
+    # Top segment (0.48 - 0.59)
+    ax_top.scatter([ca["mean_full_fire_gt6m"]], [ca["mean_full_als_surv"]], s=28, fc="white", ec=PLUM, lw=1.05, zorder=5)
+    ax_top.scatter([ca["mean_scor_fire_gt6m"]], [ca["mean_scor_als_surv"]], s=28, marker="s", fc=TEAL, ec="white", lw=0.35, zorder=5)
+    ax_top.scatter([ca["mean_syn_fire_gt6m"]], [ca["mean_syn_als_surv"]], s=30, marker="D", fc=PLUM_DARK, ec="white", lw=0.35, zorder=5)
+    ax_top.annotate("", xy=(ca["mean_scor_fire_gt6m"] + 0.5, ca["mean_scor_als_surv"] - 0.002),
+                    xytext=(ca["mean_full_fire_gt6m"] - 0.5, ca["mean_full_als_surv"] + 0.002),
+                    arrowprops=dict(arrowstyle="-|>", lw=1.1, color=TEAL, mutation_scale=8))
+    ax_top.text(ca["mean_syn_fire_gt6m"] + 0.9, ca["mean_syn_als_surv"] + 0.003,
+                f"SCOR + ED relief\n{ca['mean_syn_fire_gt6m']:.2f}%  ·  {ca['mean_syn_als_surv']:.3f}",
+                fontsize=5.2, color=PLUM_DARK, va="center", ha="left")
+    ax_top.text(ca["mean_scor_fire_gt6m"] - 0.8, ca["mean_scor_als_surv"] - 0.002,
+                f"Coupled-SCOR\n{ca['mean_scor_fire_gt6m']:.2f}%  ·  {ca['mean_scor_als_surv']:.3f}",
+                fontsize=5.2, color=TEAL, va="center", ha="right")
+    ax_top.text(ca["mean_full_fire_gt6m"], ca["mean_full_als_surv"] - 0.009,
+                f"Full FR\n{ca['mean_full_fire_gt6m']:.2f}%  ·  {ca['mean_full_als_surv']:.3f}",
+                fontsize=5.2, color=PLUM, va="top", ha="center")
+
+    ax_top.set(xlim=(27.5, 49.0), ylim=(0.482, 0.592))
+    ax_top.set_yticks([0.48, 0.50, 0.52, 0.54, 0.56, 0.58])
+    ax_top.set_xticks([])
+    ax_top.spines["bottom"].set_visible(False)
+    ax_top.spines["left"].set_visible(False)
+    ax_top.tick_params(axis="y", length=0, pad=2.5, labelsize=5.4)
+    ax_top.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+
+    # Bottom segment (0.10 - 0.145)
+    ax_bot.scatter([ca["mean_sep_fire_gt6m"]], [ca["mean_sep_als_surv"]], s=26, fc="white", ec="#554B57", lw=1.0, zorder=5)
+    ax_bot.text(ca["mean_sep_fire_gt6m"] + 1.0, ca["mean_sep_als_surv"] - 0.001,
+                f"Separate\n{ca['mean_sep_fire_gt6m']:.2f}%  ·  {ca['mean_sep_als_surv']:.3f}",
+                fontsize=5.2, color="#554B57", va="center", ha="left")
+    ax_bot.set(xlim=(27.5, 49.0), ylim=(0.10, 0.148))
+    ax_bot.set_yticks([0.10, 0.12, 0.14])
+    ax_bot.set_xticks([30, 35, 40, 45])
+    ax_bot.spines["left"].set_visible(False)
+    ax_bot.tick_params(axis="y", length=0, pad=2.5, labelsize=5.4)
+    ax_bot.tick_params(axis="x", length=0, pad=3, labelsize=5.4)
+    ax_bot.grid(axis="y", color=GRID, lw=0.45, zorder=0)
+    ax_bot.set_xlabel("Fire responses >6 min (%)", fontsize=5.9)
+
+    # Shared y-axis label & clean break slashes
+    ax_top.set_ylabel("Mean ALS utility", fontsize=5.9, color=INK)
+    ax_top.yaxis.set_label_coords(-0.19, -0.10)
+    for dy_b in (0.241, 0.232):
+        fig.add_artist(Line2D([0.672, 0.684], [dy_b - 0.004, dy_b + 0.004], color=INK, lw=0.85, transform=fig.transFigure))
+    fig.text(0.612, 0.017, "The break in the ALS utility axis spans 0.14–0.48.", fontsize=5.2, color=MUTED)
     save_fig(fig, "Fig_S8_Weather_Placebo_HighLoadSF")
 
 
 def main() -> None:
-    print("[FIGURES] Generating 4 main + 8 supplementary figures...", flush=True)
+    print("[FIGURES] Generating 4 main + 8 supplementary figures (YZ editorial style, regular sans-serif)...", flush=True)
     make_fig1()
     make_fig2()
     make_fig3()
