@@ -29,6 +29,10 @@ This repository provides:
 │   ├── extract_fig_microdata.py
 │   ├── run_new_empirical_audits.py        # SF next-alarm, turnaround stock, LA & 6-city 13-lag audits
 │   ├── run_model_factorial_audits.py      # Factorial, 4-outcome policy & 7-city equity audits
+│   ├── fetch_sf_cad.py                   # Download DataSF extracts for Tables S4B and S13C
+│   ├── reproduce_sf_tables.py            # Run and verify both San Francisco analyses
+│   ├── sf_engine_occupancy.py            # Table S4, Panel B
+│   ├── sf_early_release.py               # Table S13, Panel C
 │   └── generate_science_figures.py        # Regenerates Figs. 1–4 and S1–S8 (+ overlap audit)
 ├── data/
 │   ├── twins/                             # Calibrated 8-city models (*.npz)
@@ -58,6 +62,31 @@ make factorial
 ```
 
 `generate_science_figures.py` automatically runs a pixel-level bounding-box overlap check (`audit_label_overlaps`) on every generated figure.
+
+## San Francisco analyses for Tables S4 and S13
+
+After installing the Python packages in [Quickstart](#quickstart), run both analyses from the repository root. The download requires `curl`. The simulation uses `patch` and a C++20 compiler available as `g++`. It patches a temporary copy of the engine automatically.
+
+```bash
+# Download the 2022–2025 DataSF records to data/raw/sf_supplement/
+python3 scripts/fetch_sf_cad.py
+
+# Run both analyses and check the estimates and 95% intervals against the paper
+python3 scripts/reproduce_sf_tables.py
+```
+
+The downloader skips years already present. If you have compatible files named `sf_cad_2022.parquet` through `sf_cad_2025.parquet` elsewhere, skip the download and run `python3 scripts/reproduce_sf_tables.py --raw DIR`, replacing `DIR` with their directory.
+
+To run either analysis separately with the default data directory, use the corresponding command below.
+
+| Analysis | Command | Main output |
+|---|---|---|
+| Table S4, Panel B · Hospital turnaround and fire-engine occupancy before and after ambulance arrival | `python3 scripts/sf_engine_occupancy.py` | `results/sf_engine_occupancy.csv` |
+| Table S13, Panel C · Full FR versus SCOR under surge demand, with and without calibrated early release | `python3 scripts/sf_early_release.py` | `results/sf_release/table_s13c.csv` |
+
+For Table S13, `results/sf_release/five_minute_check.csv` reports how often the first fire unit was recorded as available at least five minutes before ambulance arrival (2.7% in 2022–2025). The simulation uses rates of *any* early release, calibrated on 2022–2023 records and checked against 2024–2025 records.
+
+Run `python3 scripts/reproduce_sf_tables.py --check-only` to verify existing outputs from both analyses. See the [detailed reproduction guide](scripts/README.md) for input fields, reference estimates and results for all 24 paired simulation seeds.
 
 ## Public Raw Data Sources
 
