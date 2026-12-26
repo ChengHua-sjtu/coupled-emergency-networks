@@ -1,0 +1,129 @@
+--- a/scripts/coupled_des_3tier.cpp
++++ b/scripts/coupled_des_3tier.cpp
+@@ -45,6 +45,7 @@
+     EV_REL_ED_BAY = 6,
+     EV_ARR_ED_BG = 7,
+     EV_ARR_PERT = 8,
++    EV_EARLY_RELEASE = 9,
+ };
+
+ struct Event {
+@@ -175,6 +176,9 @@
+     double base_release_t;
+     uint64_t med_call_id;
+     bool active;
++    bool cancelled_on_assignment = false;
++    double release_check = std::numeric_limits<double>::infinity();
++    double ambulance_arrival = std::numeric_limits<double>::infinity();
+ };
+
+ struct MedOcc {
+@@ -381,6 +385,17 @@
+     double fire_svi_wq4_gt6m_pct;
+ };
+
++// The sensitivity harness runs sequentially and resets the bins for each seed.
++// Each row counts all eligible fire-first pairs and the subset cleared early.
++static double release_cdf[5], release_bins[5][2];
++void set_release_rule(const double* cdf) {
++    std::copy_n(cdf, 5, release_cdf);
++    std::memset(release_bins, 0, sizeof(release_bins));
++}
++void get_release_bins(double* out) {
++    std::memcpy(out, release_bins, sizeof(release_bins));
++}
++
+ int32_t run_coupled_des_3tier(
+     const SimConfig3Tier* cfg,
+     const SimInputs3Tier* inp,
+@@ -410,6 +425,8 @@
+     SplitMix64 rng_med(cfg->seed ^ 0xE7037ED1A0B428DBULL);
+     SplitMix64 rng_ed(cfg->seed ^ 0x517CC1B727220A95ULL);
+
++    SplitMix64 rng_release(cfg->seed ^ 0xE29AB6FBC2ACD146ULL);
++    double release_draw = 0.0;
+     bool flat_f = true, flat_m = true;
+     for (int h = 0; h < 24; ++h) {
+         if (std::abs(inp->diurnal_f[h] - 1.0f) > 1e-6f) flat_f = false;
+@@ -742,6 +759,25 @@
+                             locked_unit_hr += added;
+                         }
+                     }
++                }
++            }
++        }
++
++        if (mc.has_fire) {
++            FireOcc& fo = fire_occs[mc.fire_occ_id];
++            fo.ambulance_arrival = t_amb_arr;
++            // Count at ambulance assignment, including fire units already cleared.
++            // Only a check strictly before arrival can shorten the current release.
++            if (mc.arrival_t >= Tw && !fo.cancelled_on_assignment) {
++                double rel = fo.base_release_t;
++                if (fo.release_check < t_amb_arr) rel = std::min(rel, fo.release_check);
++                const double gap = 60.0 * (t_amb_arr - mc.t_fire_arr);
++                const double scene = 60.0 * (rel - mc.t_fire_arr);
++                const double rt = 60.0 * (t_amb_arr - mc.arrival_t);
++                if (gap > 0 && gap < 60 && scene > 0.5 && scene <= 180 && rt > 0.2 && rt <= 60) {
++                    const int bin = (gap > 2) + (gap > 5) + (gap > 10) + (gap > 15);
++                    release_bins[bin][0]++;
++                    release_bins[bin][1] += (rel < t_amb_arr);
+                 }
+             }
+         }
+@@ -839,9 +875,11 @@
+
+         double srv_fm = sample_pool(inp->srv_pool_fm, cfg->n_srv_fm, rng_med) * cfg->srv_scale_f;
+         double base_rel = cfg->pure_ctmc_service ? (now_t + srv_fm) : (t_f_arr + srv_fm);
++        bool cancelled = false;
+         if (amb_dispatched) {
+             if (cfg->enable_recall && (t_amb_est < t_f_arr - (30.0 / 3600.0)) && rng_med.uniform() < cfg->recall_cancel_prob) {
+                 base_rel = std::max(now_t, t_amb_est);
++                cancelled = true;
+                 if (now_t >= Tw) out->n_fr_recalled++;
+             } else if (cfg->enable_handoff_lockin) {
+                 double locked_rel = std::max(base_rel, t_amb_est + cfg->handoff_lockin_hr);
+@@ -855,7 +893,19 @@
+         }
+
+         uint32_t occ_id = static_cast<uint32_t>(fire_occs.size());
+-        fire_occs.push_back(FireOcc{sf, 1, base_rel, mc.call_id, true});
++        FireOcc occ{sf, 1, base_rel, mc.call_id, true, cancelled};
++        if (!cancelled) {
++            // Draw one checkpoint without access to the eventual ambulance arrival.
++            constexpr double minutes[5] = {31.0 / 60.0, 2.0, 5.0, 10.0, 15.0};
++            for (int i = 0; i < 5; ++i) {
++                if (release_draw < release_cdf[i]) {
++                    occ.release_check = t_f_arr + minutes[i] / 60.0;
++                    pq.push(Event{occ.release_check, occ_id, make_tag(EV_EARLY_RELEASE, 0)});
++                    break;
++                }
++            }
++        }
++        fire_occs.push_back(occ);
+         pq.push(Event{base_rel, occ_id, make_tag(EV_REL_FIRE, 1)});
+
+         mc.has_fire = 1;
+@@ -912,6 +962,8 @@
+             if (next_f < Tend) pq.push(Event{next_f, static_cast<uint32_t>(seq_counter++), make_tag(EV_ARR_FIRE, 0)});
+
+         } else if (ev_type == EV_ARR_MED) {
++            // Draw for every medical arrival so policies share the same release stream.
++            release_draw = rng_release.uniform();
+             bool is_als = (rng_arr_m.uniform() < p_als);
+             int zone = is_als ? alias_ma.sample(rng_arr_m) : alias_mb.sample(rng_arr_m);
+             uint64_t cid = call_id_counter++;
+@@ -959,6 +1011,13 @@
+             double next_m = nhpp_next_arrival(now_t, cfg->Lambda_m, inp->diurnal_m, flat_m, cfg->stress_m, rng_arr_m, Tend);
+             if (next_m < Tend) pq.push(Event{next_m, static_cast<uint32_t>(seq_counter++), make_tag(EV_ARR_MED, 0)});
+
++        } else if (ev_type == EV_EARLY_RELEASE) {
++            FireOcc& fo = fire_occs[ev.obj_id];
++            if (fo.active && now_t < fo.ambulance_arrival) {
++                fo.base_release_t = now_t;
++                ++fo.gen;
++                pq.push(Event{now_t, ev.obj_id, make_tag(EV_REL_FIRE, fo.gen)});
++            }
+         } else if (ev_type == EV_REL_FIRE || ev_type == EV_CHECK_RECALL) {
+             FireOcc& fo = fire_occs[ev.obj_id];
+             if (!fo.active || fo.gen != ev.gen()) continue;
