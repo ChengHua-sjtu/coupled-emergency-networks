@@ -10,7 +10,7 @@ Design & rule-compliance contract:
 - Editable TrueType vector text in PDF (pdf.fonttype = 42) and SVG (svg.fonttype = 'none').
 - Automated pixel-level bounding-box collision audit across texts, bar patches, and legend boxes.
 - Fixes: Fig. 4e '-2.4' placed clear of x=0 dashed line; Fig. 3d explicit 'Other cities (Full FR)'
-  legend entry; Fig. S6a 'Local feedback alpha_loc' y-axis; Fig. 4c '2.25-fold' prose label.
+  legend entry; Fig. S7a 'Local feedback alpha_loc' y-axis; Fig. 4c '2.25-fold' prose label.
 - Runs single-threaded using portable repository-relative paths under data/ and results/.
 """
 from __future__ import annotations
@@ -1413,7 +1413,7 @@ def make_supp_figs() -> None:
         fig.add_artist(Line2D([0.650], [ly + 0.005], marker=mk, ms=3.5, mfc=mfc, mec=mec, mew=0.8, ls="none", transform=fig.transFigure))
         fig.text(0.664, ly, txt, fontsize=5.4, color=INK)
         fig.text(0.972, ly, rtxt, fontsize=5.4, color=TEAL if li == 0 else (PLUM if li == 1 else "#2B2430"), ha="right")
-    save_fig(fig, "Fig_S2_Holdout_And_Occupancy")
+    save_fig(fig, "Fig_S3_Holdout_And_Occupancy")
 
     # =========================================================================
     # Fig. S3: 2x3 six US cities (plum) + Edmonton (teal) + structured note block
@@ -1493,7 +1493,7 @@ def make_supp_figs() -> None:
     fig.text(0.448, 0.056, "Model", fontsize=5.7, color=INK)
     fig.text(0.448, 0.029, "Fixed effects for hour of week and year × month. Standard errors\nare clustered by calendar day.",
              fontsize=5.4, color=MUTED, va="top", linespacing=1.35)
-    save_fig(fig, "Fig_S3_SixCity_13Lag_Curves")
+    save_fig(fig, "Fig_S2_SixCity_13Lag_Curves")
 
     # =========================================================================
     # Fig. S4: Horizontal residual boxplots + network occupancy + log runtime
@@ -1739,7 +1739,7 @@ def make_supp_figs() -> None:
     ax_s5c.set(xlim=(3.8, 8.8), ylim=(4.45, -0.50))
     fig.text(0.020, 0.028, "Changes use unrounded means. Increases of at least one minute appear in plum in the final column.",
              fontsize=5.3, color=MUTED)
-    save_fig(fig, "Fig_S5_CELF_And_SurgeAmp")
+    save_fig(fig, "Fig_S6_CELF_And_SurgeAmp")
 
     # =========================================================================
     # Fig. S6: Plum 5x5 heatmap (alpha_loc!) + ALS decay + Surge Pareto frontier
@@ -1815,7 +1815,7 @@ def make_supp_figs() -> None:
     ax_s6c.grid(axis="y", color=GRID, lw=0.50, zorder=0)
     ax_s6c.set(xlim=(27.9, 32.5), ylim=(0.643, 0.6645), xlabel="Fire responses >6 min (%)", ylabel="Mean ALS time utility")
     ax_s6c.legend(frameon=False, fontsize=5.4, loc="upper right", handletextpad=0.25)
-    save_fig(fig, "Fig_S6_SCOR_Sensitivity_Pareto")
+    save_fig(fig, "Fig_S7_SCOR_Sensitivity_Pareto")
 
     # =========================================================================
     # Fig. S7: 3 clean scatters (occupancy, shadow price, DES validation)
@@ -1883,7 +1883,7 @@ def make_supp_figs() -> None:
     fig.text(0.062, 0.072, "Each point represents one station. Solid lines show linear fits to the plotted values. SVI is the Social Vulnerability Index.", fontsize=5.4, color=MUTED)
     fig.text(0.020, 0.032, "b", fontsize=5.5, color=INK)
     fig.text(0.062, 0.032, "The correlation centers both variables by city. The adjusted test controls for fire and medical call rates.", fontsize=5.4, color=MUTED)
-    save_fig(fig, "Fig_S7_SVI_Shadow_Perturbation")
+    save_fig(fig, "Fig_S5_SVI_Shadow_Perturbation")
 
     # =========================================================================
     # Fig. S8: Forest table + vertical delta waterfall + broken-axis trade-off
