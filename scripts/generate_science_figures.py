@@ -1466,8 +1466,8 @@ def make_supp_figs() -> None:
     fig.text(0.434, 0.095, f"{df_hold['prev_year_err_pp'].mean():.2f} pp", fontsize=6.6, color=PLUM)
     fig.text(0.020, 0.042, "DES = discrete-event simulation   ·   pp = percentage points", fontsize=5.3, color=MUTED)
 
-    # Panel c: Station occupancy scatter (x=Simulated, y=Observed CAD -> slope=0.508)
-    ax_s2c = fig.add_axes([0.700, 0.275, 0.268, 0.550])
+    # Panel c: Station occupancy scatter (x=Simulated, y=Observed CAD -> exact 1:1 45-deg diagonal)
+    ax_s2c = fig.add_axes([0.700, 0.275, 0.268, 0.522])
     sub_eng = df_cad[(df_cad["city"] == "San Francisco") & (df_cad["validation_type"] == "direct_unit_level_engine")]
     sub_et = df_cad[(df_cad["city"] == "San Francisco") & (df_cad["validation_type"] == "direct_unit_level_et64")]
     sub_cin = df_cad[df_cad["city"] == "Cincinnati"]
@@ -1832,20 +1832,20 @@ def make_supp_figs() -> None:
     # =========================================================================
     # Fig. S6: Plum 5x5 heatmap (alpha_loc!) + ALS decay + Surge Pareto frontier
     # =========================================================================
-    fig = plt.figure(figsize=(7.3, 3.25))
-    editorial_header(fig, 0.020, 0.920, "A", "Shadow-price sensitivity")
-    editorial_header(fig, 0.348, 0.920, "B", "ALS time-utility decay")
-    editorial_header(fig, 0.672, 0.920, "C", "Surge Pareto frontier")
+    fig = plt.figure(figsize=(7.3, 2.70))
+    editorial_header(fig, 0.020, 0.922, "A", "Shadow-price sensitivity")
+    editorial_header(fig, 0.348, 0.922, "B", "ALS time-utility decay")
+    editorial_header(fig, 0.672, 0.922, "C", "Surge Pareto frontier")
     fig.text(0.052, 0.858, "San Francisco  ·  Fire responses >6 min (%)", fontsize=5.6, color=MUTED)
     fig.text(0.380, 0.858, "San Francisco  ·  Five decay rates", fontsize=5.6, color=MUTED)
     fig.text(0.704, 0.858, "Eight-city means  ·  Acute ED surge", fontsize=5.6, color=MUTED)
 
-    ax_s6a = fig.add_axes([0.072, 0.168, 0.238, 0.635])
+    ax_s6a = fig.add_axes([0.072, 0.175, 0.238, 0.644])
     hp = pd.DataFrame(d4["sensitivity"]["hyperparam_5x5"])
     piv = hp.pivot(index="scor_local_alpha", columns="scor_shadow_scale", values="fire_gt6m_pct")
     cmap_hm = LinearSegmentedColormap.from_list("plum_hm", [(0.0, "#F6EBF0"), (0.45, "#D9A8BC"), (0.78, "#9B3D63"), (1.0, "#4F1930")])
     arr = piv.to_numpy()
-    ax_s6a.imshow(arr, cmap=cmap_hm, aspect="auto", vmin=33.3, vmax=37.0)
+    ax_s6a.imshow(arr, cmap=cmap_hm, aspect="equal", vmin=33.3, vmax=37.0)
     # White cell borders
     for k in range(piv.shape[0] + 1):
         ax_s6a.axhline(k - 0.5, color="white", lw=1.2)
@@ -1864,7 +1864,7 @@ def make_supp_figs() -> None:
     # FIX: distinguish alpha_loc from Panel b's clinical alpha!
     ax_s6a.set(xlabel="Shadow scale", ylabel=r"Local feedback $\alpha_{\mathrm{loc}}$")
 
-    ax_s6b = fig.add_axes([0.398, 0.168, 0.238, 0.635])
+    ax_s6b = fig.add_axes([0.398, 0.175, 0.238, 0.644])
     al = pd.DataFrame(d4["sensitivity"]["clinical_alpha_sweep"])
     for arm_key, mk, col, lbl, ls in [
         ("Coupled-SCOR", "s", TEAL, "Coupled-SCOR", "-"),
@@ -1883,7 +1883,7 @@ def make_supp_figs() -> None:
     ax_s6b.set(xlabel=r"ALS decay rate $\alpha$ (min$^{-1}$)", ylabel="Mean ALS time utility")
     ax_s6b.legend(frameon=False, fontsize=5.6, loc="upper right", handletextpad=0.35)
 
-    ax_s6c = fig.add_axes([0.728, 0.168, 0.242, 0.635])
+    ax_s6c = fig.add_axes([0.728, 0.175, 0.242, 0.644])
     fr = pd.read_csv(ORIG_RES / "step4_scor_ablation_frontier.csv")
     fr_m = fr.groupby(["controller", "scor_shadow_scale"], as_index=False)[["fire_gt6m_pct", "als_survival"]].mean()
     ax_s6c.scatter(fr_m["fire_gt6m_pct"], fr_m["als_survival"], s=14, color="#9D969C", ec="white", lw=0.3, alpha=0.85, label="Ablation sweep", zorder=3)
@@ -1908,26 +1908,26 @@ def make_supp_figs() -> None:
     # =========================================================================
     # Fig. S7: 3 clean scatters (occupancy, shadow price, DES validation)
     # =========================================================================
-    fig = plt.figure(figsize=(7.3, 3.60))
+    fig = plt.figure(figsize=(7.3, 2.85))
     us = st[st["city"] != "Edmonton"].copy()
     us["rho_c_pp"] = (us["station_rho_f"] - us.groupby("city")["station_rho_f"].transform("mean")) * 100.0
     us["pi_c"] = us["shadow_pi_f"] - us.groupby("city")["shadow_pi_f"].transform("mean")
     svi_res = d4["us_7city_svi_deserts"]
 
-    editorial_header(fig, 0.020, 0.920, "A", "Fire station occupancy")
-    editorial_header(fig, 0.348, 0.920, "B", "Conditional shadow price")
-    editorial_header(fig, 0.672, 0.920, "C", "Shadow price validation")
-    fig.text(0.052, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
-    fig.text(0.380, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
-    fig.text(0.704, 0.858, "45 stations in San Francisco", fontsize=5.6, color=MUTED)
+    editorial_header(fig, 0.020, 0.928, "A", "Fire station occupancy")
+    editorial_header(fig, 0.348, 0.928, "B", "Conditional shadow price")
+    editorial_header(fig, 0.672, 0.928, "C", "Shadow price validation")
+    fig.text(0.052, 0.866, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
+    fig.text(0.380, 0.866, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
+    fig.text(0.704, 0.866, "45 stations in San Francisco", fontsize=5.6, color=MUTED)
 
-    ax_s7a = fig.add_axes([0.072, 0.145, 0.238, 0.610])
+    ax_s7a = fig.add_axes([0.072, 0.165, 0.238, 0.608])
     sl, ic, rv, _, _ = stats.linregress(us["svi"], us["rho_c_pp"])
     xx = np.linspace(0, 1, 50)
     ax_s7a.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
     ax_s7a.scatter(us["svi"], us["rho_c_pp"], s=11, color=PLUM_MID, alpha=0.60, ec="white", lw=0.2, zorder=3)
     ax_s7a.plot(xx, sl * xx + ic, color=PLUM, lw=1.35, zorder=4)
-    fig.text(0.052, 0.805, fmt_minus(f"$r$ = {rv:+.2f}           $P_{{\\mathrm{{perm}}}}$ = $10^{{-4}}$"), fontsize=5.7, color=PLUM)
+    fig.text(0.052, 0.812, fmt_minus(f"$r$ = {rv:+.2f}           $P_{{\\mathrm{{perm}}}}$ = $10^{{-4}}$"), fontsize=5.7, color=PLUM)
     ax_s7a.set_xticks([0, 0.25, 0.50, 0.75, 1], ["0", "0.25", "0.50", "0.75", "1"])
     ax_s7a.set_yticks([-10, 0, 10, 20, 30, 40])
     ax_s7a.spines["left"].set_visible(False)
@@ -1935,12 +1935,12 @@ def make_supp_figs() -> None:
     ax_s7a.grid(axis="y", color=GRID, lw=0.45, zorder=0)
     ax_s7a.set(xlim=(-0.03, 1.03), ylim=(-16, 41), xlabel="2022 CDC SVI", ylabel="Occupancy vs. city mean (pp)")
 
-    ax_s7b = fig.add_axes([0.398, 0.145, 0.238, 0.610])
+    ax_s7b = fig.add_axes([0.398, 0.165, 0.238, 0.608])
     sl2, ic2, _, _, _ = stats.linregress(us["svi"], us["pi_c"])
     ax_s7b.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
     ax_s7b.scatter(us["svi"], us["pi_c"], s=11, color=TEAL_MID, alpha=0.60, ec="white", lw=0.2, zorder=3)
     ax_s7b.plot(xx, sl2 * xx + ic2, color=TEAL, lw=1.35, zorder=4)
-    fig.text(0.380, 0.805, fmt_minus(f"$r_{{\\mathrm{{within}}}}$ = {svi_res['within_city_pearson_r']:+.2f}        $P_{{\\mathrm{{adj}}}}$ = {svi_res['demand_adjusted_svi_p']:.2f}"),
+    fig.text(0.380, 0.812, fmt_minus(f"$r_{{\\mathrm{{within}}}}$ = {svi_res['within_city_pearson_r']:+.2f}        $P_{{\\mathrm{{adj}}}}$ = {svi_res['demand_adjusted_svi_p']:.2f}"),
              fontsize=5.7, color=TEAL)
     ax_s7b.set_xticks([0, 0.25, 0.50, 0.75, 1], ["0", "0.25", "0.50", "0.75", "1"])
     ax_s7b.set_yticks([-4, -2, 0, 2, 4])
@@ -1949,16 +1949,16 @@ def make_supp_figs() -> None:
     ax_s7b.grid(axis="y", color=GRID, lw=0.45, zorder=0)
     ax_s7b.set(xlim=(-0.03, 1.03), ylim=(-5.1, 4.1), xlabel="2022 CDC SVI", ylabel=r"Shadow price vs. city mean ($\Delta\Pi_f$)")
 
-    ax_s7c = fig.add_axes([0.728, 0.145, 0.242, 0.610])
+    ax_s7c = fig.add_axes([0.728, 0.165, 0.242, 0.608])
     spv = pd.read_csv(ORIG_RES / "shadow_price_des_validation.csv")
     xcol, ycol = "hmf_full_pi_f", "des_pi_gt6m_mean"
     mv = 3.25
     ax_s7c.plot([0, mv], [0, mv], color="#554B57", ls="--", lw=0.80, zorder=1)
     ax_s7c.scatter(spv[xcol], spv[ycol], s=18, marker="D", color="#5B4457", alpha=0.88, ec="white", lw=0.3, zorder=4)
     r_sp = float(stats.pearsonr(spv[xcol], spv[ycol])[0])
-    fig.text(0.704, 0.805, f"$r$ = {r_sp:.3f}", fontsize=5.8, color=INK)
-    fig.add_artist(Line2D([0.822, 0.848], [0.812, 0.812], color="#554B57", ls="--", lw=0.85, transform=fig.transFigure))
-    fig.text(0.854, 0.805, "Equality", fontsize=5.5, color=MUTED)
+    fig.text(0.704, 0.812, f"$r$ = {r_sp:.3f}", fontsize=5.8, color=INK)
+    fig.add_artist(Line2D([0.822, 0.848], [0.820, 0.820], color="#554B57", ls="--", lw=0.85, transform=fig.transFigure))
+    fig.text(0.854, 0.812, "Equality", fontsize=5.5, color=MUTED)
     ax_s7c.set_xticks([0, 1, 2, 3])
     ax_s7c.set_yticks([0, 1, 2, 3])
     ax_s7c.spines["left"].set_visible(False)
