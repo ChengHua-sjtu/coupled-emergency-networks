@@ -111,11 +111,11 @@ def editorial_header(
     size_letter: float = 10.0,
     size_title: float = 8.4,
     size_right: float = 6.2,
-    gap_bar: float = 0.017,
+    gap_bar: float = 0.021,
     gap_title: float = 0.012,
 ) -> None:
     """Place a regular-weight editorial header: plum letter | vertical rule | ink title."""
-    fig.text(x, y, letter, fontsize=size_letter, fontweight="regular", color=PLUM, ha="left", va="baseline")
+    fig.text(x, y, letter.upper(), fontsize=size_letter, fontweight="regular", color=PLUM, ha="left", va="baseline")
     fig.text(x + gap_bar, y + 0.0005, "|", fontsize=size_letter - 0.6, fontweight="regular", color=BAR_SEP, ha="left", va="baseline")
     fig.text(x + gap_bar + gap_title, y, title, fontsize=size_title, fontweight="regular", color=INK, ha="left", va="baseline")
     if right_text:
@@ -283,7 +283,7 @@ def make_fig1() -> None:
     df_cdf = pd.read_csv(RES / "sf_next_alarm_cdf.csv")
 
     fig = plt.figure(figsize=(7.3, 6.85))
-    editorial_header(fig, 0.020, 0.958, "a", "Two overlapping calls in the same fire district",
+    editorial_header(fig, 0.020, 0.958, "A", "Two overlapping calls in the same fire district",
                      right_text="San Francisco  ·  44 districts  ·  2024–25", right_x=0.980)
 
     # --- Panel a: Two-track timeline with icons ---
@@ -366,7 +366,7 @@ def make_fig1() -> None:
     hrule(fig, 0.757, 0.020, 0.980)
 
     # --- Panel b: Three vertical dot-whisker panels + embedded numeric table ---
-    editorial_header(fig, 0.020, 0.720, "b", "Adjusted differences by alarm timing")
+    editorial_header(fig, 0.020, 0.720, "B", "Adjusted differences by alarm timing")
     # Inline legend right of title
     fig.add_artist(Line2D([0.435], [0.726], marker="D", ms=4.2, color=PLUM, ls="none", transform=fig.transFigure))
     fig.text(0.448, 0.722, "2024–25 primary  (n = 64,489)", fontsize=6.1, color=PLUM, ha="left", va="baseline")
@@ -424,13 +424,13 @@ def make_fig1() -> None:
              "Before and after refer to ambulance arrival. Difference = before − after. The placebo uses engine status one hour earlier.",
              fontsize=5.6, color=MUTED, ha="left", va="baseline")
     fig.text(0.020, 0.335,
-             "Error bars and bands in b–d show 95% confidence intervals with two-way clustering by day and district.",
+             "Error bars and bands in B–D show 95% confidence intervals with two-way clustering by day and district.",
              fontsize=5.6, color=MUTED, ha="left", va="baseline")
 
     hrule(fig, 0.312, 0.020, 0.980)
 
     # --- Panel c: Response-time thresholds (4 to 12 min) ---
-    editorial_header(fig, 0.020, 0.275, "c", "Response-time thresholds")
+    editorial_header(fig, 0.020, 0.275, "C", "Response-time thresholds")
     ax_c = fig.add_axes([0.072, 0.068, 0.405, 0.175])
     thrs = [4, 5, 6, 7, 8, 9, 10, 12]
     ax_c.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
@@ -467,7 +467,7 @@ def make_fig1() -> None:
     ax_c.set(xlim=(3.7, 12.35), ylim=(-3.6, 17.5), xlabel="Response-time threshold (min)", ylabel="Before − after (pp)")
 
     # --- Panel d: Sensitivity of the six-minute contrast ---
-    editorial_header(fig, 0.518, 0.275, "d", "Sensitivity of the six-minute contrast")
+    editorial_header(fig, 0.518, 0.275, "D", "Sensitivity of the six-minute contrast")
     ax_d = fig.add_axes([0.695, 0.068, 0.230, 0.175])
     specs_d = [
         ("fwd_2024_2025", "all", "2024–25 primary", PLUM, "D", True),
@@ -520,7 +520,7 @@ def make_fig2() -> None:
     fig = plt.figure(figsize=(7.3, 5.45))
 
     # --- Panel a: Dual lollipop (ambulance delay) + dual forest (fire >6 min) ---
-    editorial_header(fig, 0.020, 0.945, "a", "Hospital turnaround before each alarm")
+    editorial_header(fig, 0.020, 0.945, "A", "Hospital turnaround before each alarm")
     fig.text(0.050, 0.908, "San Francisco  ·  Change per additional ambulance in turnaround", fontsize=6.1, color=MUTED)
 
     fig.text(0.048, 0.870, "Elapsed", fontsize=5.8, color=MUTED, ha="left")
@@ -581,7 +581,7 @@ def make_fig2() -> None:
     fig.text(0.025, 0.525, "No clear concurrent change in citywide fire responses over six minutes", fontsize=5.6, color=MUTED)
 
     # --- Panel b: Grouped flat white-edged bars ---
-    editorial_header(fig, 0.518, 0.945, "b", "Clearance before ambulance arrival")
+    editorial_header(fig, 0.518, 0.945, "B", "Clearance before ambulance arrival")
     fig.text(0.548, 0.908, "San Francisco  ·  161,246 calls with a fire unit on scene first", fontsize=6.1, color=MUTED)
 
     ax_b = fig.add_axes([0.566, 0.606, 0.408, 0.268])
@@ -615,7 +615,7 @@ def make_fig2() -> None:
     hrule(fig, 0.500, 0.020, 0.980)
 
     # --- Panel c: Complete 13-lag pooled curve ---
-    editorial_header(fig, 0.020, 0.456, "c", "Medical calls and late fire responses in six cities")
+    editorial_header(fig, 0.020, 0.456, "C", "Medical calls and late fire responses in six cities")
     fig.add_artist(Line2D([0.048, 0.068], [0.418, 0.418], color=PLUM, lw=1.1, transform=fig.transFigure))
     fig.add_artist(Line2D([0.058], [0.418], marker="o", ms=3.4, color=PLUM, ls="none", transform=fig.transFigure))
     fig.text(0.074, 0.413, "Baseline (hour of week and year × month)", fontsize=5.7, color=INK)
@@ -653,7 +653,7 @@ def make_fig2() -> None:
              ylabel="Fire >6 min (pp per SD of medical calls)")
 
     # --- Panel d: City estimates and pooled checks forest table ---
-    editorial_header(fig, 0.518, 0.456, "d", "City estimates and pooled checks")
+    editorial_header(fig, 0.518, 0.456, "D", "City estimates and pooled checks")
     fig.text(0.548, 0.415, "Six US cities at lag zero  ·  Estimates and 95% CIs", fontsize=5.8, color=MUTED)
     fig.text(0.548, 0.383, "Adjusted leads use medical calls 3 or 6 h after the fire alarm", fontsize=5.6, color=MUTED)
 
@@ -715,7 +715,7 @@ def make_fig3() -> None:
     fig = plt.figure(figsize=(7.3, 5.55))
 
     # --- Panel a: Capacity ratio C3 collapse ---
-    editorial_header(fig, 0.020, 0.950, "a", "Capacity ratio and station occupancy")
+    editorial_header(fig, 0.020, 0.950, "A", "Capacity ratio and station occupancy")
     # Clean 3-item top inline legend
     fig.add_artist(Line2D([0.056], [0.903], marker="o", ms=3.5, color="#8D96A0", ls="none", transform=fig.transFigure))
     fig.text(0.068, 0.904, "120 synthetic networks\n720 states", fontsize=5.5, color=INK, va="center", linespacing=1.18)
@@ -763,7 +763,7 @@ def make_fig3() -> None:
              ylabel="Normalized rise in occupancy")
 
     # --- Panel b: Horizontal dumbbell (Static C1 vs Dynamic C3) ---
-    editorial_header(fig, 0.518, 0.950, "b", "Model fit and out-of-sample performance")
+    editorial_header(fig, 0.518, 0.950, "B", "Model fit and out-of-sample performance")
     fig.add_artist(Line2D([0.556], [0.903], marker="o", ms=3.8, mfc="white", mec=INK, mew=0.95, ls="none", transform=fig.transFigure))
     fig.text(0.568, 0.898, "Static $C_1$ (no waiting)", fontsize=5.8, color=INK)
     fig.add_artist(Line2D([0.742], [0.903], marker="D", ms=4.0, color=TEAL, ls="none", transform=fig.transFigure))
@@ -799,7 +799,7 @@ def make_fig3() -> None:
     hrule(fig, 0.500, 0.020, 0.980)
 
     # --- Panel c: YZ's 3-column factorial forest grid ---
-    editorial_header(fig, 0.020, 0.456, "c", "Added hospital load and late fire responses")
+    editorial_header(fig, 0.020, 0.456, "C", "Added hospital load and late fire responses")
     fig.text(0.050, 0.415, "Change in fire responses >6 min (pp, 95% CI)  ·  6 paired seeds", fontsize=5.8, color=MUTED)
 
     col_specs = [
@@ -854,7 +854,7 @@ def make_fig3() -> None:
     fig.text(0.020, 0.062, "pp [95% CI]", fontsize=5.4, color=MUTED, ha="left")
 
     # --- Panel d: Full-range trajectories with explicit grey legend item ---
-    editorial_header(fig, 0.518, 0.456, "d", "Eight cities at 1.0× to 2.2× medical demand")
+    editorial_header(fig, 0.518, 0.456, "D", "Eight cities at 1.0× to 2.2× medical demand")
     # Inline legend row with explicit 'Other cities (Full FR)' entry
     fig.text(0.530, 0.415, "8-city means", fontsize=5.5, color=INK, ha="left")
     fig.add_artist(Line2D([0.630, 0.652], [0.419, 0.419], color=PLUM, lw=1.15, transform=fig.transFigure))
@@ -940,7 +940,7 @@ def make_fig4() -> None:
     fig = plt.figure(figsize=(7.3, 7.65))
 
     # --- Panel a: Cleveland dot-strip table ---
-    editorial_header(fig, 0.020, 0.960, "a", "Dispatch outcomes under acute surge",
+    editorial_header(fig, 0.020, 0.960, "A", "Dispatch outcomes under acute surge",
                      right_text="Eight-city means  ·  Lower values indicate faster responses", right_x=0.980)
 
     arm_list = [
@@ -1025,8 +1025,8 @@ def make_fig4() -> None:
     r_q1 = float(sf_pop.loc[sf_pop["q"] == "Q1", "station_rho_f"].mean())
     r_q4 = float(sf_pop.loc[sf_pop["q"] == "Q4", "station_rho_f"].mean())
 
-    editorial_header(fig, 0.020, 0.620, "b", "San Francisco social vulnerability")
-    editorial_header(fig, 0.518, 0.620, "c", "Primary fire station occupancy")
+    editorial_header(fig, 0.020, 0.620, "B", "San Francisco social vulnerability")
+    editorial_header(fig, 0.518, 0.620, "C", "Primary fire station occupancy")
 
     ax_b = fig.add_axes([0.022, 0.376, 0.305, 0.228])
     sf_land.plot(column="svi", cmap=cmap_svi, vmin=0, vmax=1.0, linewidth=0.22, edgecolor="white",
@@ -1093,7 +1093,7 @@ def make_fig4() -> None:
     hrule(fig, 0.336, 0.020, 0.980)
 
     # --- Panel d: Raincloud occupancy at 227 US stations (in pp) ---
-    editorial_header(fig, 0.020, 0.300, "d", "Occupancy at 227 US stations")
+    editorial_header(fig, 0.020, 0.300, "D", "Occupancy at 227 US stations")
     us = st[st["city"] != "Edmonton"].copy()
     us["rho_c_pp"] = (us["station_rho_f"] - us.groupby("city")["station_rho_f"].transform("mean")) * 100.0
     us["q"] = pd.qcut(us["svi"], 4, labels=["Q1", "Q2", "Q3", "Q4"])
@@ -1127,7 +1127,7 @@ def make_fig4() -> None:
     fig.text(0.153, 0.017, "Mean and 95% CI", fontsize=5.4, color=MUTED)
 
     # --- Panel e: Late fire responses by vulnerability (7 US cities) ---
-    editorial_header(fig, 0.415, 0.300, "e", "Late fire responses by vulnerability",
+    editorial_header(fig, 0.415, 0.300, "E", "Late fire responses by vulnerability",
                      right_text="7 US cities", right_x=0.980)
     fig.add_artist(Line2D([0.448], [0.268], marker="o", ms=3.8, color=PLUM, ls="none", transform=fig.transFigure))
     fig.text(0.460, 0.264, "Q4  Higher vulnerability", fontsize=5.6, color=INK)
@@ -1211,7 +1211,7 @@ def make_supp_figs() -> None:
     # Fig. S1: North America map + embedded summary table + 2 plum KDE panels
     # =========================================================================
     fig = plt.figure(figsize=(7.3, 4.15))
-    editorial_header(fig, 0.020, 0.940, "a", "Eight-city dispatch cohort",
+    editorial_header(fig, 0.020, 0.940, "A", "Eight-city dispatch cohort",
                      right_text="12,322,902 records", right_x=0.505)
     ax_map = fig.add_axes([0.020, 0.375, 0.485, 0.540])
     land = gpd.read_file(BASEMAP_SHP)
@@ -1254,7 +1254,7 @@ def make_supp_figs() -> None:
     fig.text(0.020, 0.036, "Connecticut includes Bridgeport, Hartford, New Haven and Waterbury.", fontsize=5.4, color=MUTED)
 
     # Panel b: SF hospital turnaround KDE
-    editorial_header(fig, 0.530, 0.940, "b", "Ambulance hospital turnaround")
+    editorial_header(fig, 0.530, 0.940, "B", "Ambulance hospital turnaround")
     fig.text(0.562, 0.896, "San Francisco  ·  325,155 transports", fontsize=5.8, color=MUTED)
     ax_s1b = fig.add_axes([0.585, 0.608, 0.388, 0.250])
     ek = mc["sf_ed_kde"]
@@ -1274,7 +1274,7 @@ def make_supp_figs() -> None:
     ax_s1b.set(xlim=(0, 120), ylim=(0, yk.max() * 1.15), xlabel="Hospital arrival to ambulance availability (min)", ylabel="Density")
 
     # Panel c: Fire and ambulance arrival gap KDE
-    editorial_header(fig, 0.530, 0.440, "c", "Fire and ambulance arrival gap")
+    editorial_header(fig, 0.530, 0.440, "C", "Fire and ambulance arrival gap")
     fig.text(0.562, 0.396, "San Francisco  ·  199,296 paired arrivals", fontsize=5.8, color=MUTED)
     ax_s1c = fig.add_axes([0.585, 0.112, 0.388, 0.250])
     sg = mc["sf_gap_kde"]
@@ -1305,9 +1305,9 @@ def make_supp_figs() -> None:
     # Fig. S2: Integrated holdout dumbbell + error bars + station occupancy
     # =========================================================================
     fig = plt.figure(figsize=(7.3, 3.75))
-    editorial_header(fig, 0.020, 0.930, "a", "Fire responses over six minutes")
-    editorial_header(fig, 0.388, 0.930, "b", "Absolute error")
-    editorial_header(fig, 0.632, 0.930, "c", "Station occupancy")
+    editorial_header(fig, 0.020, 0.930, "A", "Fire responses over six minutes")
+    editorial_header(fig, 0.388, 0.930, "B", "Absolute error")
+    editorial_header(fig, 0.632, 0.930, "C", "Station occupancy")
 
     fig.add_artist(Line2D([0.030], [0.870], marker="o", ms=3.5, color="#2B2430", ls="none", transform=fig.transFigure))
     fig.text(0.042, 0.865, "Observed test year", fontsize=5.6, color=INK)
@@ -1427,7 +1427,7 @@ def make_supp_figs() -> None:
         ri, ci = divmod(i, 3)
         ax = fig.add_axes([x_cols[ci], y_rows[ri], pw, ph])
         editorial_header(fig, x_cols[ci] - 0.045 if ci == 0 else x_cols[ci] - 0.022, y_rows[ri] + ph + 0.056,
-                         chr(ord("a") + i), ck, size_letter=9.2, size_title=7.8)
+                         chr(ord("A") + i), ck, size_letter=9.2, size_title=7.8)
         sub = df_6c[(df_6c["spec"] == "baseline") & (df_6c["city"] == ck)].sort_values("lag")
         wp = float(sub["pre_wald_p_6df"].iloc[0])
         l0 = float(sub.loc[sub["lag"] == 0, "beta"].iloc[0])
@@ -1450,7 +1450,7 @@ def make_supp_figs() -> None:
     hrule(fig, 0.338, 0.020, 0.980)
 
     # Panel g: Edmonton event duration (open square at reference -1 h)
-    editorial_header(fig, 0.023, 0.296, "g", "Edmonton event duration", size_letter=9.2, size_title=7.8)
+    editorial_header(fig, 0.023, 0.296, "G", "Edmonton event duration", size_letter=9.2, size_title=7.8)
     ax_g = fig.add_axes([0.072, 0.075, 0.338, 0.165])
     ed_es = edm["event_study_med_surge_to_fire_dur_min"]
     elags = np.arange(-6, 7)
@@ -1484,10 +1484,10 @@ def make_supp_figs() -> None:
     fig.add_artist(Rectangle((0.802, 0.292), 0.022, 0.015, fc="#DDE1E5", ec="none", transform=fig.transFigure))
     fig.text(0.830, 0.295, "95% CI bands", fontsize=5.8, color=INK)
 
-    fig.text(0.448, 0.245, "US cities (a–f)", fontsize=5.7, color=PLUM)
+    fig.text(0.448, 0.245, "US cities (A–F)", fontsize=5.7, color=PLUM)
     fig.text(0.448, 0.218, "Change in the share of fire arrivals over 6 min per SD of medical calls.\nAll 13 lags enter jointly. The lead test covers hours −6 to −1.",
              fontsize=5.4, color=MUTED, va="top", linespacing=1.35)
-    fig.text(0.448, 0.148, "Edmonton (g)", fontsize=5.7, color=TEAL)
+    fig.text(0.448, 0.148, "Edmonton (G)", fontsize=5.7, color=TEAL)
     fig.text(0.448, 0.121, "The outcome is event duration. The open square marks the reference\nhour (−1 h). The lag-zero estimate is relative to that hour.",
              fontsize=5.4, color=MUTED, va="top", linespacing=1.35)
     fig.text(0.448, 0.056, "Model", fontsize=5.7, color=INK)
@@ -1505,7 +1505,7 @@ def make_supp_figs() -> None:
     df128["resid"] = df128["delta_rho_rel"] - df128["pred"]
     rmse = float(np.sqrt(np.mean(df128["resid"] ** 2)))
 
-    editorial_header(fig, 0.020, 0.945, "a", "Hill-fit residuals by network family")
+    editorial_header(fig, 0.020, 0.945, "A", "Hill-fit residuals by network family")
     fig.text(0.052, 0.902, "768 states across 128 networks", fontsize=5.8, color=MUTED)
     fig.text(0.578, 0.902, f"$R^2$ = {p['R2']:.3f}    RMSE = {rmse:.3f}", fontsize=5.7, color=INK, ha="right")
 
@@ -1555,7 +1555,7 @@ def make_supp_figs() -> None:
     ax_s4a.set(xlim=(-0.035, 0.200), ylim=(7.55, 0.45), xlabel="Normalized occupancy rise minus Hill prediction")
 
     # Panel b: Network occupancy parity
-    editorial_header(fig, 0.625, 0.945, "b", "Network occupancy")
+    editorial_header(fig, 0.625, 0.945, "B", "Network occupancy")
     sub_p = df128.dropna(subset=["des_rho_f_full"])
     r_par = float(stats.pearsonr(sub_p["rho_f_full"], sub_p["des_rho_f_full"])[0])
     fig.text(0.658, 0.902, "228 paired states", fontsize=5.8, color=MUTED)
@@ -1581,7 +1581,7 @@ def make_supp_figs() -> None:
     hrule(fig, 0.340, 0.020, 0.980)
 
     # Panel c: Full-width log-scale runtime dumbbell table
-    editorial_header(fig, 0.020, 0.296, "c", "Single-thread runtime",
+    editorial_header(fig, 0.020, 0.296, "C", "Single-thread runtime",
                      right_text="Annual evaluation with 10 simulation seeds", right_x=0.980)
     fig.text(0.020, 0.252, "City", fontsize=5.7, color=INK)
     fig.text(0.185, 0.252, "Stations", fontsize=5.7, color=INK, ha="right")
@@ -1628,7 +1628,7 @@ def make_supp_figs() -> None:
     # Fig. S5: CELF rollout + SF priority map + ALS first arrival surge table
     # =========================================================================
     fig = plt.figure(figsize=(7.3, 4.95))
-    editorial_header(fig, 0.020, 0.945, "a", "Submodular CELF rollout")
+    editorial_header(fig, 0.020, 0.945, "A", "Submodular CELF rollout")
     fig.add_artist(Line2D([0.048, 0.068], [0.900, 0.900], color=TEAL, lw=1.15, transform=fig.transFigure))
     fig.add_artist(Line2D([0.058], [0.900], marker="o", ms=3.2, color=TEAL, ls="none", transform=fig.transFigure))
     fig.text(0.074, 0.895, "Eight-city mean", fontsize=5.5, color=INK)
@@ -1658,7 +1658,7 @@ def make_supp_figs() -> None:
     ax_s5a.set(xlim=(8, 102), ylim=(15, 105), xlabel="Stations equipped (%)", ylabel="Time-utility gain (%)")
 
     # Panel b: SF CELF priority stations
-    editorial_header(fig, 0.518, 0.945, "b", "Priority stations in San Francisco")
+    editorial_header(fig, 0.518, 0.945, "B", "Priority stations in San Francisco")
     ax_s5b = fig.add_axes([0.512, 0.455, 0.315, 0.455])
     sf_gj = gpd.read_file(GEO_DIR / "sf_census_tracts_2020.geojson")
     sf_gj["GEOID"] = sf_gj["GEOID"].astype(str).str.strip().str.zfill(11)
@@ -1694,7 +1694,7 @@ def make_supp_figs() -> None:
     hrule(fig, 0.412, 0.020, 0.980)
 
     # Panel c: Full-width ALS first arrival dumbbell table
-    editorial_header(fig, 0.020, 0.366, "c", "ALS first arrival under acute surge",
+    editorial_header(fig, 0.020, 0.366, "C", "ALS first arrival under acute surge",
                      right_text="Eight-city means in minutes", right_x=0.980)
     fig.text(0.020, 0.320, "Dispatch strategy", fontsize=5.7, color=INK)
     fig.text(0.228, 0.320, "Time to first arrival (min)", fontsize=5.7, color=INK)
@@ -1745,9 +1745,9 @@ def make_supp_figs() -> None:
     # Fig. S6: Plum 5x5 heatmap (alpha_loc!) + ALS decay + Surge Pareto frontier
     # =========================================================================
     fig = plt.figure(figsize=(7.3, 3.25))
-    editorial_header(fig, 0.020, 0.920, "a", "Shadow-price sensitivity")
-    editorial_header(fig, 0.348, 0.920, "b", "ALS time-utility decay")
-    editorial_header(fig, 0.672, 0.920, "c", "Surge Pareto frontier")
+    editorial_header(fig, 0.020, 0.920, "A", "Shadow-price sensitivity")
+    editorial_header(fig, 0.348, 0.920, "B", "ALS time-utility decay")
+    editorial_header(fig, 0.672, 0.920, "C", "Surge Pareto frontier")
     fig.text(0.052, 0.858, "San Francisco  ·  Fire responses >6 min (%)", fontsize=5.6, color=MUTED)
     fig.text(0.380, 0.858, "San Francisco  ·  Five decay rates", fontsize=5.6, color=MUTED)
     fig.text(0.704, 0.858, "Eight-city means  ·  Acute ED surge", fontsize=5.6, color=MUTED)
@@ -1826,9 +1826,9 @@ def make_supp_figs() -> None:
     us["pi_c"] = us["shadow_pi_f"] - us.groupby("city")["shadow_pi_f"].transform("mean")
     svi_res = d4["us_7city_svi_deserts"]
 
-    editorial_header(fig, 0.020, 0.920, "a", "Fire station occupancy")
-    editorial_header(fig, 0.348, 0.920, "b", "Conditional shadow price")
-    editorial_header(fig, 0.672, 0.920, "c", "Shadow price validation")
+    editorial_header(fig, 0.020, 0.920, "A", "Fire station occupancy")
+    editorial_header(fig, 0.348, 0.920, "B", "Conditional shadow price")
+    editorial_header(fig, 0.672, 0.920, "C", "Shadow price validation")
     fig.text(0.052, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
     fig.text(0.380, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
     fig.text(0.704, 0.858, "45 stations in San Francisco", fontsize=5.6, color=MUTED)
@@ -1879,9 +1879,9 @@ def make_supp_figs() -> None:
     ax_s7c.set(xlim=(-0.12, mv), ylim=(-0.55, mv), xlabel="Analytical shadow price", ylabel="Paired DES shadow price")
 
     hrule(fig, 0.118, 0.020, 0.980, color=COAST, lw=0.55)
-    fig.text(0.020, 0.072, "a, b", fontsize=5.5, color=INK)
+    fig.text(0.020, 0.072, "A, B", fontsize=5.5, color=INK)
     fig.text(0.062, 0.072, "Each point represents one station. Solid lines show linear fits to the plotted values. SVI is the Social Vulnerability Index.", fontsize=5.4, color=MUTED)
-    fig.text(0.020, 0.032, "b", fontsize=5.5, color=INK)
+    fig.text(0.020, 0.032, "B", fontsize=5.5, color=INK)
     fig.text(0.062, 0.032, "The correlation centers both variables by city. The adjusted test controls for fire and medical call rates.", fontsize=5.4, color=MUTED)
     save_fig(fig, "Fig_S5_SVI_Shadow_Perturbation")
 
@@ -1890,7 +1890,7 @@ def make_supp_figs() -> None:
     # =========================================================================
     fig = plt.figure(figsize=(7.3, 5.45))
     df_6p = pd.read_csv(RES / "six_city_pooled_13lag.csv")
-    editorial_header(fig, 0.020, 0.945, "a", "Weather, holiday and lead checks across six US cities",
+    editorial_header(fig, 0.020, 0.945, "A", "Weather, holiday and lead checks across six US cities",
                      right_text="Pooled random-effects estimates from the 13-lag model", right_x=0.980)
 
     fig.text(0.020, 0.896, "Specification", fontsize=5.7, color=INK)
@@ -1937,7 +1937,7 @@ def make_supp_figs() -> None:
     hrule(fig, 0.592, 0.020, 0.980)
 
     # Panel b: High-load SF vertical delta waterfall
-    editorial_header(fig, 0.020, 0.548, "b", "High-load scenarios in San Francisco")
+    editorial_header(fig, 0.020, 0.548, "B", "High-load scenarios in San Francisco")
     fig.add_artist(Line2D([0.026], [0.505], marker="o", ms=3.5, mfc="white", mec=PLUM, mew=0.9, ls="none", transform=fig.transFigure))
     fig.text(0.038, 0.500, "Full FR", fontsize=5.6, color=PLUM)
     fig.add_artist(Line2D([0.122], [0.505], marker="s", ms=3.5, color=TEAL, ls="none", transform=fig.transFigure))
@@ -2000,7 +2000,7 @@ def make_supp_figs() -> None:
     fig.text(0.020, 0.017, "ED = observed mean ambulance turnaround (min).   Δ = SCOR − Full FR (pp).", fontsize=5.2, color=MUTED)
 
     # Panel c: Broken y-axis means across 10 scenarios
-    editorial_header(fig, 0.610, 0.548, "c", "Means across ten scenarios")
+    editorial_header(fig, 0.610, 0.548, "C", "Means across ten scenarios")
     fig.text(0.612, 0.500, "The arrow shows the shift from Full FR to Coupled-SCOR.", fontsize=5.4, color=MUTED)
 
     ax_top = fig.add_axes([0.678, 0.258, 0.295, 0.215])
