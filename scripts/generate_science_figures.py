@@ -1921,7 +1921,7 @@ def make_supp_figs() -> None:
     fig.text(0.380, 0.858, "227 stations in seven US cities", fontsize=5.6, color=MUTED)
     fig.text(0.704, 0.858, "45 stations in San Francisco", fontsize=5.6, color=MUTED)
 
-    ax_s7a = fig.add_axes([0.072, 0.245, 0.238, 0.520])
+    ax_s7a = fig.add_axes([0.072, 0.145, 0.238, 0.610])
     sl, ic, rv, _, _ = stats.linregress(us["svi"], us["rho_c_pp"])
     xx = np.linspace(0, 1, 50)
     ax_s7a.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
@@ -1935,7 +1935,7 @@ def make_supp_figs() -> None:
     ax_s7a.grid(axis="y", color=GRID, lw=0.45, zorder=0)
     ax_s7a.set(xlim=(-0.03, 1.03), ylim=(-16, 41), xlabel="2022 CDC SVI", ylabel="Occupancy vs. city mean (pp)")
 
-    ax_s7b = fig.add_axes([0.398, 0.245, 0.238, 0.520])
+    ax_s7b = fig.add_axes([0.398, 0.145, 0.238, 0.610])
     sl2, ic2, _, _, _ = stats.linregress(us["svi"], us["pi_c"])
     ax_s7b.axhline(0, color=MUTED, ls="--", lw=0.55, zorder=1)
     ax_s7b.scatter(us["svi"], us["pi_c"], s=11, color=TEAL_MID, alpha=0.60, ec="white", lw=0.2, zorder=3)
@@ -1949,7 +1949,7 @@ def make_supp_figs() -> None:
     ax_s7b.grid(axis="y", color=GRID, lw=0.45, zorder=0)
     ax_s7b.set(xlim=(-0.03, 1.03), ylim=(-5.1, 4.1), xlabel="2022 CDC SVI", ylabel=r"Shadow price vs. city mean ($\Delta\Pi_f$)")
 
-    ax_s7c = fig.add_axes([0.728, 0.245, 0.242, 0.520])
+    ax_s7c = fig.add_axes([0.728, 0.145, 0.242, 0.610])
     spv = pd.read_csv(ORIG_RES / "shadow_price_des_validation.csv")
     xcol, ycol = "hmf_full_pi_f", "des_pi_gt6m_mean"
     mv = 3.25
@@ -1966,11 +1966,6 @@ def make_supp_figs() -> None:
     ax_s7c.grid(axis="y", color=GRID, lw=0.45, zorder=0)
     ax_s7c.set(xlim=(-0.12, mv), ylim=(-0.55, mv), xlabel="Analytical shadow price", ylabel="Paired DES shadow price")
 
-    hrule(fig, 0.118, 0.020, 0.980, color=COAST, lw=0.55)
-    fig.text(0.020, 0.072, "A, B", fontsize=5.5, color=INK)
-    fig.text(0.062, 0.072, "Each point represents one station. Solid lines show linear fits to the plotted values. SVI is the Social Vulnerability Index.", fontsize=5.4, color=MUTED)
-    fig.text(0.020, 0.032, "B", fontsize=5.5, color=INK)
-    fig.text(0.062, 0.032, "The correlation centers both variables by city. The adjusted test controls for fire and medical call rates.", fontsize=5.4, color=MUTED)
     save_fig(fig, "Fig_S5_SVI_Shadow_Perturbation")
 
     # =========================================================================
@@ -1997,20 +1992,20 @@ def make_supp_figs() -> None:
         ("Adjusted lead at t + 3 h", float(pl3["beta_re"]), float(pl3["ci95_low"]), float(pl3["ci95_high"]), "#554B57", "s", True),
         ("Adjusted lead at t + 6 h", float(pl6["beta_re"]), float(pl6["ci95_low"]), float(pl6["ci95_high"]), "#554B57", "s", True),
     ]
-    ax_s8a = fig.add_axes([0.268, 0.678, 0.425, 0.185])
+    ax_s8a = fig.add_axes([0.268, 0.650, 0.425, 0.208])
     ax_s8a.axvline(0, color=MUTED, ls="--", lw=0.65, zorder=1)
     for i, (nm, b, lo, hi, col, mk, is_l) in enumerate(rr):
         ax_s8a.errorbar(b, i, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.8, color=col,
                         mfc="white" if is_l else col, ecolor=col, elinewidth=1.1,
                         markeredgewidth=0.95 if is_l else 0.4, capsize=2.0, zorder=4)
-        ry = 0.678 + 0.185 * ((3.45 - i) / 3.95)
+        ry = 0.650 + 0.208 * ((3.45 - i) / 3.95)
         fig.text(0.020, ry, nm, fontsize=5.7, color=col if not is_l else INK, va="center")
         fig.text(0.790, ry, fmt_minus(f"{b:+.2f}"), fontsize=5.7, color=col, ha="right", va="center")
         fig.text(0.978, ry, fmt_minus(f"[{lo:.2f}, {hi:.2f}]"), fontsize=5.6, color=col if not is_l else MUTED, ha="right", va="center")
         if i == 1:
-            hrule(fig, ry - 0.023, 0.020, 0.980, color=COAST, lw=0.50)
+            hrule(fig, ry - 0.026, 0.020, 0.980, color=COAST, lw=0.50)
         elif i in (0, 2):
-            hrule(fig, ry - 0.023, 0.020, 0.980, color=RULE, lw=0.45)
+            hrule(fig, ry - 0.026, 0.020, 0.980, color=RULE, lw=0.45)
 
     ax_s8a.set_yticks([])
     ax_s8a.set_xticks([-0.2, 0.0, 0.2, 0.4, 0.6, 0.8], ["−0.2", "0", "0.2", "0.4", "0.6", "0.8"], fontsize=5.5)
@@ -2019,8 +2014,6 @@ def make_supp_figs() -> None:
     ax_s8a.tick_params(axis="x", length=0, pad=2)
     ax_s8a.grid(axis="x", color=GRID, lw=0.45, zorder=0)
     ax_s8a.set(xlim=(-0.36, 0.86), ylim=(3.45, -0.50))
-    fig.text(0.020, 0.618, "Adjusted estimates control for ERA5 weather and US holidays. Leads use medical call volume 3 or 6 hours after the fire alarm.",
-             fontsize=5.4, color=MUTED)
 
     hrule(fig, 0.592, 0.020, 0.980)
 
@@ -2036,7 +2029,7 @@ def make_supp_figs() -> None:
     fig.text(0.286, 0.500, "Δ (pp)", fontsize=5.6, color=TEAL)
     fig.text(0.578, 0.500, "Simulated fire responses >6 min (%)", fontsize=5.4, color=MUTED, ha="right")
 
-    ax_s8b = fig.add_axes([0.062, 0.172, 0.516, 0.282])
+    ax_s8b = fig.add_axes([0.062, 0.148, 0.516, 0.304])
     df_cr = df_cr.copy().reset_index(drop=True)
     df_cr["year"] = df_cr["date"].str[:4]
     month_map = {"01": "Jan", "02": "Feb", "10": "Oct", "12": "Dec"}
@@ -2073,26 +2066,24 @@ def make_supp_figs() -> None:
     ax_s8b.set(xlim=(-0.55, len(df_cr) - 0.45), ylim=(34.0, 50.2))
 
     # ED turnaround numeric row + Mean summary strip
-    hrule(fig, 0.125, 0.020, 0.578, color=RULE, lw=0.50)
-    fig.text(0.020, 0.098, "ED", fontsize=5.4, color=MUTED)
+    hrule(fig, 0.100, 0.020, 0.578, color=RULE, lw=0.50)
+    fig.text(0.020, 0.074, "ED", fontsize=5.4, color=MUTED)
     for i, r in df_cr.iterrows():
         fx = 0.062 + ((i + 0.55) / (len(df_cr) - 0.10)) * 0.516
-        fig.text(fx, 0.098, f"{float(r['obs_ed_mean_min']):.1f}", fontsize=5.1, color=MUTED, ha="center")
-    hrule(fig, 0.080, 0.020, 0.578, color=COAST, lw=0.50)
+        fig.text(fx, 0.074, f"{float(r['obs_ed_mean_min']):.1f}", fontsize=5.1, color=MUTED, ha="center")
+    hrule(fig, 0.054, 0.020, 0.578, color=COAST, lw=0.50)
     ca = s6["sf_worst10_crisis_agg"]
-    fig.text(0.020, 0.052, "Mean", fontsize=5.5, color=INK)
-    fig.text(0.090, 0.052, f"ED  {ca['mean_obs_ed_mean_min']:.1f} min", fontsize=5.4, color=MUTED)
-    fig.text(0.228, 0.052, f"Full FR  {ca['mean_full_fire_gt6m']:.2f}%", fontsize=5.4, color=PLUM)
-    fig.text(0.362, 0.052, f"Coupled-SCOR  {ca['mean_scor_fire_gt6m']:.2f}%", fontsize=5.4, color=TEAL)
-    fig.text(0.578, 0.052, fmt_minus(f"Δ  −{ca['scor_vs_full_fire_drop_pp']:.2f} pp"), fontsize=5.4, color=TEAL, ha="right")
-    fig.text(0.020, 0.017, "ED = observed mean ambulance turnaround (min).   Δ = SCOR − Full FR (pp).", fontsize=5.2, color=MUTED)
+    fig.text(0.020, 0.026, "Mean", fontsize=5.5, color=INK)
+    fig.text(0.090, 0.026, f"ED  {ca['mean_obs_ed_mean_min']:.1f} min", fontsize=5.4, color=MUTED)
+    fig.text(0.228, 0.026, f"Full FR  {ca['mean_full_fire_gt6m']:.2f}%", fontsize=5.4, color=PLUM)
+    fig.text(0.362, 0.026, f"Coupled-SCOR  {ca['mean_scor_fire_gt6m']:.2f}%", fontsize=5.4, color=TEAL)
+    fig.text(0.578, 0.026, fmt_minus(f"Δ  −{ca['scor_vs_full_fire_drop_pp']:.2f} pp"), fontsize=5.4, color=TEAL, ha="right")
 
     # Panel c: Broken y-axis means across 10 scenarios
     editorial_header(fig, 0.610, 0.548, "C", "Means across ten scenarios")
-    fig.text(0.612, 0.500, "The arrow shows the shift from Full FR to Coupled-SCOR.", fontsize=5.4, color=MUTED)
 
-    ax_top = fig.add_axes([0.678, 0.258, 0.295, 0.215])
-    ax_bot = fig.add_axes([0.678, 0.105, 0.295, 0.118])
+    ax_top = fig.add_axes([0.678, 0.244, 0.295, 0.242])
+    ax_bot = fig.add_axes([0.678, 0.084, 0.295, 0.126])
 
     # Top segment (0.48 - 0.59)
     ax_top.scatter([ca["mean_full_fire_gt6m"]], [ca["mean_full_als_surv"]], s=28, fc="white", ec=PLUM, lw=1.05, zorder=5)
@@ -2136,9 +2127,8 @@ def make_supp_figs() -> None:
     # Shared y-axis label & clean break slashes
     ax_top.set_ylabel("Mean ALS utility", fontsize=5.9, color=INK)
     ax_top.yaxis.set_label_coords(-0.19, -0.10)
-    for dy_b in (0.241, 0.232):
+    for dy_b in (0.228, 0.219):
         fig.add_artist(Line2D([0.672, 0.684], [dy_b - 0.004, dy_b + 0.004], color=INK, lw=0.85, transform=fig.transFigure))
-    fig.text(0.612, 0.017, "The break in the ALS utility axis spans 0.14–0.48.", fontsize=5.2, color=MUTED)
     save_fig(fig, "Fig_S8_Weather_Placebo_HighLoadSF")
 
 
