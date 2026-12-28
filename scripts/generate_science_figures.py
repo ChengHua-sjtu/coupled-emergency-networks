@@ -420,7 +420,8 @@ def make_fig1() -> None:
             ax_clk.text(tx, 33.4, "Engine\nclears", fontsize=4.7, color=MUTED, ha="center", va="top")
 
     # Track 2: Call 2 landing windows with direct contrast callout bracket
-    ax_clk.text(2.0, 22.8, "Call 2 · If next fire alarm arrives here", fontsize=5.8, color=INK, ha="left", va="center")
+    ax_clk.text(2.0, 22.8, "Call 2 · If next fire alarm arrives here", fontsize=5.8, color=INK, ha="left", va="center",
+                bbox=dict(fc="white", ec="none", pad=1.0), zorder=4)
 
     # Two crisp callout cards dropped from the two windows (zero wireframe clutter)
     ax_clk.plot([35.0, 35.0], [18.8, 36.0], color=PLUM, lw=0.95, ls=(0, (2.2, 2.0)), zorder=1)
@@ -611,12 +612,12 @@ def make_fig2() -> None:
     editorial_header(fig, 0.020, 0.945, "A", "Hospital turnaround before each alarm")
     fig.text(0.050, 0.908, "San Francisco  ·  Change per additional ambulance in turnaround", fontsize=6.1, color=MUTED)
 
-    fig.text(0.048, 0.870, "Elapsed", fontsize=5.8, color=MUTED, ha="left")
-    fig.text(0.118, 0.870, "Ambulance delay (s)", fontsize=6.2, color=INK, ha="left")
-    fig.text(0.315, 0.870, "Citywide fire >6 min (pp)", fontsize=6.2, color=INK, ha="left")
+    fig.text(0.048, 0.872, "Elapsed", fontsize=5.8, color=MUTED, ha="left")
+    fig.text(0.118, 0.872, "Ambulance delay (s)", fontsize=6.2, color=INK, ha="left")
+    fig.text(0.315, 0.872, "Citywide fire >6 min (pp)", fontsize=6.2, color=INK, ha="left")
 
-    ax_a1 = fig.add_axes([0.110, 0.610, 0.145, 0.240])
-    ax_a2 = fig.add_axes([0.295, 0.610, 0.145, 0.240])
+    ax_a1 = fig.add_axes([0.110, 0.606, 0.145, 0.246])
+    ax_a2 = fig.add_axes([0.295, 0.606, 0.145, 0.246])
     clocks = [0, 30, 45]
     clbls = ["Any (>0 min)", ">30 min", ">45 min"]
 
@@ -635,19 +636,19 @@ def make_fig2() -> None:
     for yi, (ck, cl) in enumerate(zip(clocks, clbls)):
         ra = df_ps[(df_ps["scope"] == "ambulance") & (df_ps["outcome"] == "secs") & (df_ps["clock_min"] == ck)].iloc[0]
         b, lo, hi = float(ra["b"]), float(ra["lo95_twoway"]), float(ra["hi95_twoway"])
-        # Soft lollipop bar + dot + CI whisker
-        ax_a1.barh(yi, b, height=0.22, color=PLUM_LT, edgecolor="white", linewidth=0.35, zorder=2, gid="databar")
-        ax_a1.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt="o", ms=3.8, color=PLUM, ecolor=PLUM,
-                       elinewidth=0.95, capsize=0, zorder=4)
+        # Refined lollipop stem + crisp CI whisker + white-halo dot
+        ax_a1.plot([0, b], [yi, yi], color="#E4C3D1", lw=2.3, solid_capstyle="butt", zorder=2)
+        ax_a1.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt="o", ms=4.3, color=PLUM, mec="white", mew=0.45,
+                       ecolor=PLUM, elinewidth=1.05, capsize=0, zorder=4)
         ax_a1.text(10.0, yi, f"+{b:.1f}", va="center", ha="left", fontsize=5.8, color=PLUM)
 
         re = df_ps[(df_ps["scope"] == "engine") & (df_ps["outcome"] == "late") & (df_ps["clock_min"] == ck)].iloc[0]
         rf = df_ps[(df_ps["scope"] == "all_fire_units") & (df_ps["outcome"] == "late") & (df_ps["clock_min"] == ck)].iloc[0]
         ax_a2.errorbar(float(re["b"]), yi - 0.17, xerr=[[float(re["b"]) - float(re["lo95_twoway"])], [float(re["hi95_twoway"]) - float(re["b"])]],
-                       fmt="o", ms=3.4, color=TEAL, ecolor=TEAL, elinewidth=0.95, capsize=0, zorder=4)
+                       fmt="o", ms=3.7, color=TEAL, mec="white", mew=0.35, ecolor=TEAL, elinewidth=1.05, capsize=0, zorder=4)
         ax_a2.errorbar(float(rf["b"]), yi + 0.17, xerr=[[float(rf["b"]) - float(rf["lo95_twoway"])], [float(rf["hi95_twoway"]) - float(rf["b"])]],
-                       fmt="s", ms=3.2, color=PLUM_DARK, mfc="white", ecolor=PLUM_DARK, elinewidth=0.95,
-                       markeredgewidth=0.95, capsize=0, zorder=4)
+                       fmt="s", ms=3.5, color=PLUM_DARK, mfc="white", ecolor=PLUM_DARK, elinewidth=1.05,
+                       markeredgewidth=1.0, capsize=0, zorder=4)
         ax_a2.text(0.22, yi - 0.17, fmt_minus(f"{float(re['b']):+.2f}"), va="center", ha="left", fontsize=5.5, color=TEAL)
         ax_a2.text(0.22, yi + 0.17, fmt_minus(f"{float(rf['b']):+.2f}"), va="center", ha="left", fontsize=5.5, color=PLUM_DARK)
 
@@ -661,12 +662,10 @@ def make_fig2() -> None:
     ax_a2.invert_yaxis()
     ax_a2.set(xlim=(-0.36, 0.21), ylim=(2.55, -0.55))
 
-    fig.text(0.025, 0.554, "95% CIs clustered by day and district", fontsize=5.6, color=MUTED)
-    fig.add_artist(Line2D([0.295], [0.559], marker="o", ms=3.3, color=TEAL, ls="none", transform=fig.transFigure))
-    fig.text(0.306, 0.554, "Engine only", fontsize=5.6, color=INK)
-    fig.add_artist(Line2D([0.398], [0.559], marker="s", ms=3.3, mfc="white", mec=PLUM_DARK, mew=0.9, ls="none", transform=fig.transFigure))
-    fig.text(0.410, 0.554, "All fire units", fontsize=5.6, color=INK)
-    fig.text(0.025, 0.525, "No clear concurrent change in citywide fire responses over six minutes", fontsize=5.6, color=MUTED)
+    fig.add_artist(Line2D([0.258], [0.544], marker="o", ms=3.5, color=TEAL, mec="white", mew=0.35, ls="none", transform=fig.transFigure))
+    fig.text(0.270, 0.540, "Engine only", fontsize=5.6, color=INK, va="baseline")
+    fig.add_artist(Line2D([0.365], [0.544], marker="s", ms=3.4, mfc="white", mec=PLUM_DARK, mew=1.0, ls="none", transform=fig.transFigure))
+    fig.text(0.377, 0.540, "All fire units", fontsize=5.6, color=INK, va="baseline")
 
     # --- Panel b: Grouped flat white-edged bars ---
     editorial_header(fig, 0.518, 0.945, "B", "Clearance before ambulance arrival")
@@ -933,9 +932,16 @@ def make_fig3() -> None:
 
         # Bottom summary strip: Full - SCOR
         rd = sub.loc["Full-SCOR"]
-        fig.text(col_x0s[ci] + col_w * 0.5, 0.088, fmt_minus(f"{float(rd['mean']):+.3f}"), fontsize=5.8, color=INK, ha="center")
+        is_sig = (float(rd["lo95"]) > 0.0) or (float(rd["hi95"]) < 0.0)
+        if is_sig:
+            fig.add_artist(FancyBboxPatch(
+                (col_x0s[ci] - 0.004, 0.052), col_w + 0.008, 0.052,
+                boxstyle="round,pad=0.002,rounding_size=0.008",
+                transform=fig.transFigure, fc=PLUM_LT, ec=PLUM_MID, lw=0.55, zorder=1))
+        fig.text(col_x0s[ci] + col_w * 0.5, 0.088, fmt_minus(f"{float(rd['mean']):+.3f}"),
+                 fontsize=5.8, color=PLUM if is_sig else INK, ha="center", zorder=3)
         fig.text(col_x0s[ci] + col_w * 0.5, 0.062, fmt_minus(f"[{float(rd['lo95']):.3f}, {float(rd['hi95']):.3f}]"),
-                 fontsize=5.2, color=MUTED, ha="center")
+                 fontsize=5.2, color=PLUM_DARK if is_sig else MUTED, ha="center", zorder=3)
 
     hrule(fig, 0.114, 0.020, 0.486, color=SLATE, lw=0.55)
     fig.text(0.020, 0.088, "Full − SCOR", fontsize=5.8, color=INK, ha="left")
@@ -1048,12 +1054,13 @@ def make_fig4() -> None:
     p_w = 0.145
     val_rx = [0.362, 0.564, 0.766, 0.968]
 
+    y0_a, h_a = 0.738, 0.172
     for j, (colk, ttxt, xlim, xticks, _, ci_t, ndec) in enumerate(panels_a):
-        ax = fig.add_axes([p_x0s[j], 0.760, p_w, 0.155])
+        ax = fig.add_axes([p_x0s[j], y0_a, p_w, h_a])
         fig.text(p_x0s[j] + p_w * 0.5 + 0.015, 0.927, ttxt, fontsize=6.0, color=INK, ha="center")
         if j == 0:
-            ry_scor = 0.760 + 0.155 * ((4.45 - 3.0) / 4.95)
-            rh_scor = 0.155 * (0.86 / 4.95)
+            ry_scor = y0_a + h_a * ((4.45 - 3.0) / 4.95)
+            rh_scor = h_a * (0.86 / 4.95)
             fig.add_artist(Rectangle((0.020, ry_scor - rh_scor * 0.5), 0.960, rh_scor,
                                      transform=fig.transFigure, fc=TEAL_LT, ec="none", alpha=0.80, zorder=0))
         ax.axhspan(2.57, 3.43, color=TEAL_LT, alpha=0.80, zorder=0)
@@ -1063,7 +1070,7 @@ def make_fig4() -> None:
             ax.scatter([v], [i], s=26, marker=mk, fc="white" if hollow else col, ec=col,
                        lw=0.95 if hollow else 0.4, zorder=4)
             vstr = f"{v:.1f}" if colk == "late6" else f"{v:.2f}"
-            ry = 0.760 + 0.155 * ((4.45 - i) / 4.95)
+            ry = y0_a + h_a * ((4.45 - i) / 4.95)
             fig.text(val_rx[j], ry, vstr, fontsize=5.6, color=TEAL if ak == "SCOR" else INK, ha="right", va="center")
             if j == 0:
                 fig.add_artist(Line2D([0.032], [ry], marker=mk, ms=3.5,
@@ -1082,14 +1089,10 @@ def make_fig4() -> None:
 
         mu, lo, hi = ci_t
         cistr = fmt_minus(f"{mu:+.{ndec}f} [{lo:+.{ndec}f}, {hi:+.{ndec}f}]")
-        fig.text(val_rx[j] - 0.012, 0.718, cistr, fontsize=5.35, color=INK, ha="right", va="baseline")
+        fig.text(val_rx[j] - 0.012, 0.684, cistr, fontsize=5.35, color=INK, ha="right", va="baseline")
 
-    hrule(fig, 0.738, 0.020, 0.980, color=SLATE, lw=0.55)
-    fig.text(0.025, 0.718, "SCOR − Partial¹", fontsize=5.8, color=INK, ha="left", va="baseline")
-    fig.text(0.025, 0.692, "¹ Paired differences [95% CI] vs. Partial + reserve across six seeds. Fire differences are in percentage points (pp).",
-             fontsize=5.35, color=MUTED, ha="left", va="baseline")
-    fig.text(0.025, 0.673, "The eight-city difference in late fire responses was not significant. In Los Angeles, the rate was 4.91 pp higher with SCOR than with Partial + reserve.",
-             fontsize=5.35, color=MUTED, ha="left", va="baseline")
+    hrule(fig, 0.708, 0.020, 0.980, color=SLATE, lw=0.55)
+    fig.text(0.025, 0.684, "SCOR − Partial", fontsize=5.8, color=INK, ha="left", va="baseline")
 
     hrule(fig, 0.654, 0.020, 0.980)
 
@@ -1271,9 +1274,6 @@ def make_fig4() -> None:
     ax_e2.tick_params(axis="x", length=0, pad=3)
     ax_e2.grid(axis="x", color=GRID, lw=0.45, zorder=0)
     ax_e2.set(xlim=(-7.4, 13.0), ylim=(2.55, -0.68))
-
-    fig.text(0.415, 0.017, "Sep. = separate dispatch   ·   Full = full co-dispatch   ·   Partial includes a reserve",
-             fontsize=5.3, color=MUTED, ha="left")
 
     save_fig(fig, "Fig4_Policy_Tradeoffs_Equity")
 
