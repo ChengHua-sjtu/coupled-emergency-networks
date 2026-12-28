@@ -232,215 +232,309 @@ def half_violin(
         ax.plot(pos - dens, grid, color=color, lw=0.60, alpha=0.8, zorder=3)
 
 
-def _draw_alarm_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
-    """Minimal vector alarm beacon icon."""
-    ax.add_patch(Polygon([[cx - 0.85 * s, cy - 0.50 * s], [cx + 0.85 * s, cy - 0.50 * s],
-                          [cx + 0.55 * s, cy + 0.45 * s], [cx - 0.55 * s, cy + 0.45 * s]],
-                         closed=True, fc="white", ec=INK, lw=0.75, zorder=4))
-    ax.plot([cx - 1.15 * s, cx + 1.15 * s], [cy - 0.55 * s, cy - 0.55 * s], color=INK, lw=0.85)
-    for ang in (45, 90, 135, 165, 15):
-        rad = math.radians(ang)
-        r0, r1 = 0.85 * s, 1.32 * s
-        ax.plot([cx + r0 * math.cos(rad), cx + r1 * math.cos(rad)],
-                [cy + 0.10 * s + r0 * math.sin(rad) * 0.72, cy + 0.10 * s + r1 * math.sin(rad) * 0.72],
-                color=INK, lw=0.6)
+def _draw_solid_station(ax: plt.Axes, cx: float, cy: float, w: float, h: float, fc: str) -> None:
+    """Solid flat vector firehouse silhouette with crisp white garage bay."""
+    roof = [[cx - w * 0.62, cy + h * 0.16], [cx, cy + h * 0.62], [cx + w * 0.62, cy + h * 0.16]]
+    ax.add_patch(Polygon(roof, closed=True, fc=fc, ec="white", lw=0.6, zorder=6))
+    ax.add_patch(Rectangle((cx - w * 0.50, cy - h * 0.45), w, h * 0.65, fc=fc, ec="white", lw=0.6, zorder=6))
+    ax.add_patch(Rectangle((cx - w * 0.24, cy - h * 0.45), w * 0.48, h * 0.36, fc="white", ec="none", zorder=7))
 
 
-def _draw_engine_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
-    """Minimal vector fire engine icon (plum accent)."""
-    ax.add_patch(Rectangle((cx - 1.9 * s, cy - 0.35 * s), 2.7 * s, 1.15 * s, fc=PLUM_LT, ec=PLUM, lw=0.75, zorder=4))
-    ax.add_patch(Rectangle((cx + 0.8 * s, cy - 0.35 * s), 1.05 * s, 0.90 * s, fc=PLUM_LT, ec=PLUM, lw=0.75, zorder=4))
-    ax.add_patch(Rectangle((cx + 1.02 * s, cy + 0.10 * s), 0.62 * s, 0.34 * s, fc="white", ec=PLUM, lw=0.5, zorder=5))
-    ax.plot([cx - 1.65 * s, cx + 0.55 * s], [cy + 0.98 * s, cy + 0.98 * s], color=PLUM, lw=0.75)
-    for xw in (cx - 1.15 * s, cx + 1.2 * s):
-        ax.add_patch(Circle((xw, cy - 0.42 * s), 0.30 * s, fc="white", ec=PLUM, lw=0.75, zorder=5))
-    ax.add_patch(Rectangle((cx - 1.55 * s, cy + 0.12 * s), 1.0 * s, 0.35 * s, fc=PLUM, ec="none", zorder=5))
+def _draw_solid_hospital(ax: plt.Axes, cx: float, cy: float, w: float, h: float, fc: str) -> None:
+    """Solid flat vector hospital silhouette with crisp white cross."""
+    ax.add_patch(FancyBboxPatch((cx - w * 0.50, cy - h * 0.48), w, h * 0.96,
+                                boxstyle="round,pad=0.02,rounding_size=0.35",
+                                fc=fc, ec="white", lw=0.65, zorder=6))
+    cw, ch = w * 0.14, h * 0.26
+    ax.add_patch(Rectangle((cx - cw, cy - ch * 0.9), cw * 2, ch * 1.8, fc="white", ec="none", zorder=7))
+    ax.add_patch(Rectangle((cx - ch * 0.9, cy - cw), ch * 1.8, cw * 2, fc="white", ec="none", zorder=7))
 
 
-def _draw_amb_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
-    """Minimal vector ambulance icon (teal accent)."""
-    ax.add_patch(Rectangle((cx - 1.9 * s, cy - 0.35 * s), 2.65 * s, 1.15 * s, fc=TEAL_LT, ec=TEAL, lw=0.75, zorder=4))
-    ax.add_patch(Rectangle((cx + 0.75 * s, cy - 0.35 * s), 1.05 * s, 0.88 * s, fc=TEAL_LT, ec=TEAL, lw=0.75, zorder=4))
-    ax.add_patch(Rectangle((cx + 0.98 * s, cy + 0.08 * s), 0.60 * s, 0.34 * s, fc="white", ec=TEAL, lw=0.5, zorder=5))
-    # cross
-    ax.plot([cx - 0.58 * s, cx - 0.58 * s], [cy - 0.05 * s, cy + 0.50 * s], color=TEAL, lw=1.1, zorder=5)
-    ax.plot([cx - 0.88 * s, cx - 0.28 * s], [cy + 0.22 * s, cy + 0.22 * s], color=TEAL, lw=1.1, zorder=5)
-    for xw in (cx - 1.15 * s, cx + 1.15 * s):
-        ax.add_patch(Circle((xw, cy - 0.42 * s), 0.30 * s, fc="white", ec=TEAL, lw=0.75, zorder=5))
-
-
-def _draw_check_icon(ax: plt.Axes, cx: float, cy: float, s: float = 1.0) -> None:
-    """Minimal vector clear-checkmark circle icon."""
-    ax.add_patch(Circle((cx, cy + 0.1 * s), 0.92 * s, fc="white", ec=MUTED, lw=0.75, zorder=4))
-    ax.plot([cx - 0.42 * s, cx - 0.08 * s, cx + 0.46 * s], [cy + 0.10 * s, cy - 0.25 * s, cy + 0.42 * s], color=INK, lw=0.95, zorder=5)
+def _draw_solid_pin(ax: plt.Axes, cx: float, cy: float, r: float, fc: str, glyph: str = "cross") -> None:
+    """High-contrast solid circular event marker with crisp white symbol."""
+    ax.add_patch(Circle((cx, cy), r * 1.18, fc="white", ec="none", zorder=6))
+    ax.add_patch(Circle((cx, cy), r, fc=fc, ec="none", zorder=7))
+    if glyph == "cross":
+        t = r * 0.20
+        L = r * 0.56
+        ax.add_patch(Rectangle((cx - t, cy - L), t * 2, L * 2, fc="white", ec="none", zorder=8))
+        ax.add_patch(Rectangle((cx - L, cy - t), L * 2, t * 2, fc="white", ec="none", zorder=8))
+    else:
+        # Flame / fire beacon diamond silhouette
+        pts = [[cx, cy + r * 0.58], [cx + r * 0.42, cy - r * 0.08],
+               [cx, cy - r * 0.56], [cx - r * 0.42, cy - r * 0.08]]
+        ax.add_patch(Polygon(pts, closed=True, fc="white", ec="none", zorder=8))
 
 
 def make_fig1() -> None:
-    """Main Fig. 1 (a-d): Overlapping-call timeline, dot-whiskers + embedded numeric table,
-    threshold profile, and sensitivity forest plot (plum / deep-teal editorial layout)."""
+    """Main Fig. 1 (A-D) — Cover-grade Science Art-Department redesign:
+    Hero Panel A (spatial district conflict + high-contrast shared-clock timeline),
+    Panel B (paired Before->After slope bridges with direct Δ callouts, zero spreadsheet tables),
+    Panel C (4-12 min threshold profile with clean direct labels),
+    Panel D (white-canvas editorial sensitivity forest plot)."""
     set_science_rc()
     df_na = pd.read_csv(RES / "sf_next_alarm_full.csv")
     df_cdf = pd.read_csv(RES / "sf_next_alarm_cdf.csv")
 
-    fig = plt.figure(figsize=(7.3, 6.85))
-    editorial_header(fig, 0.020, 0.958, "A", "Two overlapping calls in the same fire district",
+    def get_est(cohort: str, oc: str, exp: str, spec: str = "all") -> tuple[float, float, float]:
+        r = df_na[(df_na["cohort"] == cohort) & (df_na["spec"] == spec) &
+                  (df_na["outcome"] == oc) & (df_na["exposure"] == exp)].iloc[0]
+        return float(r["b"]), float(r["lo95_twoway"]), float(r["hi95_twoway"])
+
+    pre_sub, _, _ = get_est("fwd_2024_2025", "other", "pre")
+    post_sub, _, _ = get_est("fwd_2024_2025", "other", "post")
+    diff_sub, _, _ = get_est("fwd_2024_2025", "other", "pre_minus_post")
+    diff_sec, _, _ = get_est("fwd_2024_2025", "secs", "pre_minus_post")
+
+    fig = plt.figure(figsize=(7.3, 7.15), facecolor="white")
+
+    # =========================================================================
+    # HERO PANEL A: Spatial district conflict (left) + shared clock (right)
+    # =========================================================================
+    editorial_header(fig, 0.020, 0.962, "A", "How a medical call delays a district's next fire alarm",
                      right_text="San Francisco  ·  44 districts  ·  2024–25", right_x=0.980)
 
-    # --- Panel a: Two-track timeline with icons ---
-    ax_a = fig.add_axes([0.020, 0.770, 0.960, 0.175])
-    ax_a.set(xlim=(0, 100), ylim=(0, 10.5))
-    ax_a.axis("off")
+    # --- Left: Minimalist Urban District Map ---
+    ax_map = fig.add_axes([0.022, 0.635, 0.468, 0.305])
+    ax_map.set(xlim=(0, 100), ylim=(0, 63.8))
+    ax_map.axis("off")
 
-    # Top milestone row
-    milestones = [
-        (17.5, "Call received", "alarm", 13.8),
-        (34.0, "Engine arrives", "engine", 29.8),
-        (64.5, "Ambulance arrives", "amb", 59.8),
-        (88.5, "Engine clears", "check", 85.4),
-    ]
-    for mx, mlbl, kind, ix in milestones:
-        if kind == "alarm":
-            _draw_alarm_icon(ax_a, ix, 8.75, s=0.92)
-            ax_a.text(ix + 1.8, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
-        elif kind == "engine":
-            _draw_engine_icon(ax_a, ix, 8.65, s=0.98)
-            ax_a.text(ix + 2.5, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
-        elif kind == "amb":
-            _draw_amb_icon(ax_a, ix, 8.65, s=0.98)
-            ax_a.text(ix + 2.5, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
-        else:
-            _draw_check_icon(ax_a, ix, 8.65, s=0.92)
-            ax_a.text(ix + 1.5, 8.70, mlbl, fontsize=6.1, color=INK, va="center", ha="left")
+    # Clean architectural city blocks (subtle neutral ground, crisp white street grid)
+    ax_map.add_patch(Rectangle((0, 0), 100, 63.8, fc="white", ec="none", zorder=0))
+    xs = [1.5, 19.0, 36.5, 55.5, 73.0, 89.0]
+    ws = [15.0, 15.0, 15.0, 15.0, 13.5, 9.5]
+    ys = [2.0, 16.5, 31.0, 45.5]
+    hs = [12.0, 12.0, 12.0, 14.0]
+    for bx, bw in zip(xs, ws):
+        for by, bh in zip(ys, hs):
+            bg = "#F1F3F5" if bx < 53 else "#F6F7F8"
+            ax_map.add_patch(Rectangle((bx, by), bw, bh, fc=bg, ec="none", zorder=1))
 
-    # Left labels
-    ax_a.text(0.5, 6.45, "Call 1   Medical", fontsize=6.3, color=INK, va="center", ha="left")
-    ax_a.text(0.5, 5.20, "Usual first-due engine", fontsize=5.8, color=MUTED, va="center", ha="left")
-    ax_a.text(0.5, 3.30, "Call 2   Fire alarm", fontsize=6.3, color=INK, va="center", ha="left")
-    ax_a.text(0.5, 2.05, "Next nonmedical call", fontsize=5.8, color=MUTED, va="center", ha="left")
+    # Crisp dashed district boundary dividing home district vs neighboring district
+    ax_map.plot([53.5, 53.5], [1.5, 60.6], color="#8C959F", ls=(0, (4, 3)), lw=0.95, zorder=2)
+    ax_map.text(26.5, 60.4, "HOME DISTRICT", fontsize=5.2, color=MUTED, ha="center", va="center")
+    ax_map.text(76.5, 60.4, "NEIGHBORING DISTRICT", fontsize=5.2, color=MUTED, ha="center", va="center")
 
-    # Track 1 bars
+    # Key node coordinates
+    hosp_xy = (13.0, 50.2)
+    st1_xy = (14.5, 29.0)
+    call1_xy = (39.5, 39.2)
+    call2_xy = (34.5, 11.2)
+    st2_xy = (80.5, 29.5)
+
+    # Route 1: Hospital -> Call 1 (Delayed ambulance, dashed deep teal)
+    ax_map.add_patch(FancyArrowPatch(
+        (hosp_xy[0] + 4.9, hosp_xy[1] - 1.0), (call1_xy[0] - 3.9, call1_xy[1] + 2.8),
+        connectionstyle="arc3,rad=-0.16", arrowstyle="-|>", mutation_scale=10.5,
+        lw=1.65, ls=(0, (3.2, 2.2)), color=TEAL, zorder=4
+    ))
+    ax_map.text(33.2, 52.4, "Hospital delay slows\nambulance", fontsize=5.2, color=TEAL,
+                ha="center", va="center",
+                bbox=dict(fc="white", ec="none", pad=1.3, alpha=0.94), zorder=5)
+
+    # Route 2: Home station -> Call 1 (Usual engine held, solid plum)
+    ax_map.add_patch(FancyArrowPatch(
+        (st1_xy[0] + 4.4, st1_xy[1] + 1.8), (call1_xy[0] - 3.9, call1_xy[1] - 1.6),
+        arrowstyle="-|>", mutation_scale=10.5, lw=1.9, color=PLUM, zorder=4
+    ))
+    ax_map.text(26.5, 29.4, "Engine held", fontsize=5.15, color=PLUM, ha="center", va="center",
+                bbox=dict(fc="white", ec="none", pad=1.0, alpha=0.94), zorder=5)
+
+    # Route 3: Home station -> Call 2 (Blocked local path, faint grey dashed + clean ×)
+    ax_map.plot([st1_xy[0] + 2.2, call2_xy[0] - 3.7], [st1_xy[1] - 4.6, call2_xy[1] + 2.6],
+                color="#9AA3AD", ls=(0, (2.2, 2.2)), lw=1.05, zorder=3)
+    mx_b, my_b = 24.4, 19.3
+    ax_map.scatter([mx_b], [my_b], marker="x", s=26, color=MUTED, lw=1.25, zorder=5)
+    ax_map.text(12.2, 16.5, "Unavailable\n(on Call 1)", fontsize=5.0, color=MUTED, ha="center", va="center",
+                bbox=dict(fc="white", ec="none", pad=1.1, alpha=0.92), zorder=5)
+
+    # Route 4: Neighboring station -> Call 2 (Substitute detour, bold dark ochre curve)
+    ax_map.add_patch(FancyArrowPatch(
+        (st2_xy[0] - 3.8, st2_xy[1] - 3.6), (call2_xy[0] + 4.3, call2_xy[1] + 0.5),
+        connectionstyle="arc3,rad=-0.22", arrowstyle="-|>", mutation_scale=12.0,
+        lw=2.15, color=OCHRE, zorder=5
+    ))
+    ax_map.text(70.5, 13.5, f"Substitute detour\n(+{diff_sec:.1f} s vs. after)", fontsize=5.3, color="#875509",
+                ha="center", va="center",
+                bbox=dict(fc="white", ec="#E4CFA9", lw=0.55, pad=1.8, alpha=0.96), zorder=6)
+
+    # Solid flat vector icons (drawn crisp on top)
+    _draw_solid_hospital(ax_map, hosp_xy[0], hosp_xy[1], 8.6, 8.6, TEAL)
+    ax_map.text(hosp_xy[0], hosp_xy[1] - 6.3, "Hospital", fontsize=5.25, color=TEAL, ha="center", va="top")
+
+    _draw_solid_station(ax_map, st1_xy[0], st1_xy[1], 8.2, 8.2, INK)
+    ax_map.text(st1_xy[0], st1_xy[1] + 6.4, "Home station", fontsize=5.05, color=INK, ha="center", va="bottom",
+                bbox=dict(fc="white", ec="none", pad=0.7, alpha=0.90), zorder=7)
+
+    _draw_solid_station(ax_map, st2_xy[0], st2_xy[1], 8.2, 8.2, INK)
+    ax_map.text(st2_xy[0], st2_xy[1] + 6.8, "Neighboring\nstation", fontsize=5.05, color=INK, ha="center", va="bottom")
+
+    _draw_solid_pin(ax_map, call1_xy[0], call1_xy[1], 3.7, PLUM, glyph="cross")
+    ax_map.text(call1_xy[0] + 1.2, call1_xy[1] - 5.9, "Call 1 · Medical", fontsize=5.2, color=PLUM,
+                ha="center", va="top", bbox=dict(fc="white", ec="none", pad=0.8, alpha=0.92), zorder=7)
+
+    _draw_solid_pin(ax_map, call2_xy[0], call2_xy[1], 3.7, OCHRE, glyph="flame")
+    ax_map.text(call2_xy[0], call2_xy[1] - 5.9, "Call 2 · Fire alarm", fontsize=5.2, color="#875509",
+                ha="center", va="top", bbox=dict(fc="white", ec="none", pad=0.8, alpha=0.92), zorder=7)
+
+    # Subtle frame dividing map and clock
+    fig.add_artist(Line2D([0.506, 0.506], [0.648, 0.928], transform=fig.transFigure, color=RULE, lw=0.75))
+
+    # --- Right: Saturated High-Contrast Shared-Clock Timeline ---
+    ax_clk = fig.add_axes([0.525, 0.635, 0.455, 0.305])
+    ax_clk.set(xlim=(0, 100), ylim=(0, 62))
+    ax_clk.axis("off")
+
+    ax_clk.text(2.0, 58.6, "SHARED DISTRICT CLOCK", fontsize=5.2, color=MUTED, ha="left", va="center")
+
+    # Track 1 label
+    ax_clk.text(2.0, 48.2, "Call 1 · Usual engine state", fontsize=5.8, color=INK, ha="left", va="center")
+
+    # Saturated high-contrast timeline segments (flat, crisp white seams)
     segs = [
-        (17.5, 16.5, "#EFEFEF", "#C9CFD6", "En route", MUTED, 0.0),
-        (34.0, 30.5, PLUM_LT, PLUM, "Waiting on scene for ambulance", PLUM, 0.30),
-        (64.5, 24.0, TEAL_LT, TEAL, "Post-arrival work on scene", TEAL, 0.30),
-        (88.5, 11.0, "#EFEFEF", "#C9CFD6", "Available", MUTED, 0.0),
+        (2.0, 14.0, "#E4E8EC", "En route", MUTED),
+        (16.0, 38.0, PLUM, "Waiting for ambulance", "white"),
+        (54.0, 30.0, TEAL, "After arrival", "white"),
+        (84.0, 14.0, "#E4E8EC", "Clear", MUTED),
     ]
-    for sx, sw, fc, sc, lbl, tc, bot_h in segs:
-        ax_a.add_patch(Rectangle((sx, 5.05), sw, 1.95, fc=fc, ec="white", lw=1.0, zorder=2))
-        if bot_h > 0:
-            ax_a.add_patch(Rectangle((sx, 5.05), sw, bot_h, fc=sc, ec="none", zorder=3))
-        ax_a.text(sx + sw * 0.5, 6.08, lbl, fontsize=5.8, color=tc, ha="center", va="center", zorder=4)
+    for sx, sw, fc, lbl, tc in segs:
+        ax_clk.add_patch(Rectangle((sx, 36.2), sw, 8.6, fc=fc, ec="white", lw=1.2, zorder=2))
+        ax_clk.text(sx + sw * 0.5, 40.5, lbl, fontsize=5.45 if sw > 20 else 5.1, color=tc,
+                    ha="center", va="center", zorder=3)
 
-    # Vertical hairline dividers across timeline
-    for vx in (17.5, 34.0, 64.5, 88.5):
-        ax_a.plot([vx, vx], [0.55, 7.20], color="#8E96A0", lw=0.55, zorder=1)
+    # Event ticks above track 1
+    for tx, tlbl, col in [
+        (2.0, "Call 1\nreceived", MUTED),
+        (16.0, "Engine\narrives", PLUM),
+        (54.0, "Ambulance\narrives", TEAL),
+        (84.0, "Engine\nclears", MUTED),
+    ]:
+        ax_clk.plot([tx, tx], [35.0, 45.6], color=col if col != MUTED else "#9AA3AD", lw=0.8, zorder=4)
+        if tx == 2.0:
+            ax_clk.text(tx, 33.4, "t = 0", fontsize=4.8, color=MUTED, ha="left", va="top")
+        elif tx == 16.0:
+            ax_clk.text(tx, 33.4, "Engine\non scene", fontsize=4.7, color=PLUM, ha="center", va="top")
+        elif tx == 54.0:
+            ax_clk.text(tx, 33.4, "Ambulance\non scene", fontsize=4.7, color=TEAL, ha="center", va="top")
+        else:
+            ax_clk.text(tx, 33.4, "Engine\nclears", fontsize=4.7, color=MUTED, ha="center", va="top")
 
-    # Track 2 callout numbers
-    ax_a.text(25.75, 2.85, "Change in substitute\ndispatch", fontsize=5.5, color=MUTED, ha="center", va="center")
-    pre_sub = float(df_na[(df_na["cohort"] == "fwd_2024_2025") & (df_na["spec"] == "all") & (df_na["outcome"] == "other") & (df_na["exposure"] == "pre")]["b"].iloc[0])
-    post_sub = float(df_na[(df_na["cohort"] == "fwd_2024_2025") & (df_na["spec"] == "all") & (df_na["outcome"] == "other") & (df_na["exposure"] == "post")]["b"].iloc[0])
+    # Track 2: Call 2 landing windows with direct contrast callout bracket
+    ax_clk.text(2.0, 22.8, "Call 2 · If next fire alarm arrives here", fontsize=5.8, color=INK, ha="left", va="center")
 
-    ax_a.plot([49.25, 49.25], [4.15, 5.02], color=PLUM, lw=0.8, ls=":")
-    ax_a.plot([49.25, 49.25], [1.05, 1.85], color=PLUM, lw=0.8, ls=":")
-    ax_a.text(49.25, 3.65, "Before ambulance arrival", fontsize=5.6, color=PLUM, ha="center", va="center")
-    ax_a.text(49.25, 2.35, f"+{pre_sub:.1f} pp", fontsize=7.6, color=PLUM, ha="center", va="center")
+    # Two crisp callout cards dropped from the two windows (zero wireframe clutter)
+    ax_clk.plot([35.0, 35.0], [18.8, 36.0], color=PLUM, lw=0.95, ls=(0, (2.2, 2.0)), zorder=1)
+    ax_clk.plot([69.0, 69.0], [18.8, 36.0], color=TEAL, lw=0.95, ls=(0, (2.2, 2.0)), zorder=1)
 
-    ax_a.text(64.5, 2.90, "or", fontsize=5.8, color=INK, style="italic", ha="center", va="center",
-              bbox=dict(fc="white", ec="none", pad=1.5))
+    ax_clk.add_patch(FancyBboxPatch((19.0, 10.6), 32.0, 9.0,
+                                    boxstyle="round,pad=0.02,rounding_size=1.2",
+                                    fc=PLUM_LT, ec=PLUM, lw=0.8, zorder=3))
+    ax_clk.text(35.0, 15.1, f"+{pre_sub:.1f} pp substitute", fontsize=6.0, color=PLUM_DARK,
+                ha="center", va="center", zorder=4)
 
-    ax_a.plot([76.5, 76.5], [4.15, 5.02], color=TEAL, lw=0.8, ls=":")
-    ax_a.plot([76.5, 76.5], [1.05, 1.85], color=TEAL, lw=0.8, ls=":")
-    ax_a.text(76.5, 3.65, "After ambulance arrival", fontsize=5.6, color=TEAL, ha="center", va="center")
-    ax_a.text(76.5, 2.35, f"+{post_sub:.1f} pp", fontsize=7.6, color=TEAL, ha="center", va="center")
+    ax_clk.add_patch(FancyBboxPatch((53.5, 10.6), 31.0, 9.0,
+                                    boxstyle="round,pad=0.02,rounding_size=1.2",
+                                    fc=TEAL_LT, ec=TEAL, lw=0.8, zorder=3))
+    ax_clk.text(69.0, 15.1, f"+{post_sub:.1f} pp substitute", fontsize=6.0, color="#09544E",
+                ha="center", va="center", zorder=4)
 
-    # Bottom time axis arrow + connecting dots
-    ax_a.plot([17.5, 48.2], [0.95, 0.95], color=MUTED, lw=0.75)
-    ax_a.annotate("", xy=(75.5, 0.95), xytext=(50.3, 0.95),
-                  arrowprops=dict(arrowstyle="<->", lw=0.85, color=INK, shrinkA=0, shrinkB=0))
-    ax_a.annotate("", xy=(95.8, 0.95), xytext=(77.5, 0.95),
-                  arrowprops=dict(arrowstyle="-|>", lw=0.75, color=MUTED, mutation_scale=8, shrinkA=0, shrinkB=0))
-    ax_a.scatter([49.25], [0.95], s=26, color=PLUM, ec="white", lw=0.5, zorder=5)
-    ax_a.scatter([76.5], [0.95], s=26, color=TEAL, ec="white", lw=0.5, zorder=5)
-    ax_a.text(96.6, 0.95, "Time", fontsize=5.9, color=MUTED, ha="left", va="center")
+    # Crisp contrast bracket highlighting the protagonist Δ
+    ax_clk.plot([35.0, 35.0, 69.0, 69.0], [8.8, 5.8, 5.8, 8.8], color=INK, lw=0.95, zorder=3)
+    ax_clk.text(52.0, 2.6, f"Before − after = +{diff_sub:.1f} pp", fontsize=5.8, color=INK,
+                ha="center", va="center", bbox=dict(fc="white", ec="none", pad=1.2), zorder=4)
 
-    hrule(fig, 0.757, 0.020, 0.980)
+    # Bottom clean arrow cue on track 1 direction
+    ax_clk.annotate("", xy=(98.5, 51.8), xytext=(79.0, 51.8),
+                    arrowprops=dict(arrowstyle="-|>", lw=0.85, color=MUTED, mutation_scale=8))
+    ax_clk.text(88.8, 53.6, "Time", fontsize=5.0, color=MUTED, ha="center", va="bottom")
 
-    # --- Panel b: Three vertical dot-whisker panels + embedded numeric table ---
-    editorial_header(fig, 0.020, 0.720, "B", "Adjusted differences by alarm timing")
-    # Inline legend right of title
-    fig.add_artist(Line2D([0.435], [0.726], marker="D", ms=4.2, color=PLUM, ls="none", transform=fig.transFigure))
-    fig.text(0.448, 0.722, "2024–25 primary  (n = 64,489)", fontsize=6.1, color=PLUM, ha="left", va="baseline")
-    fig.add_artist(Line2D([0.708], [0.726], marker="o", ms=4.2, color=TEAL, ls="none", transform=fig.transFigure))
-    fig.text(0.721, 0.722, "2022–23 replication  (n = 57,457)", fontsize=6.1, color=TEAL, ha="left", va="baseline")
+    hrule(fig, 0.618, 0.020, 0.980, color=RULE, lw=0.70)
+
+    # =========================================================================
+    # PANEL B: Direct Before -> After slope bridges + Placebo (NO spreadsheet!)
+    # =========================================================================
+    editorial_header(fig, 0.020, 0.580, "B", "Dispatch and delay changes by alarm timing")
+
+    # Crisp compact right-aligned inline legend
+    leg_items_b = [
+        (0.515, "D", PLUM, PLUM, "2024–25 (n = 64,489)"),
+        (0.695, "o", TEAL, TEAL, "2022–23 (n = 57,457)"),
+        (0.872, "o", MUTED, "white", "Placebo (t − 1 h)"),
+    ]
+    for lx, lmk, lc, lmfc, llbl in leg_items_b:
+        fig.add_artist(Line2D([lx], [0.5855], marker=lmk, ms=4.0, color=lc, mfc=lmfc, mew=0.9,
+                              ls="none", transform=fig.transFigure))
+        fig.text(lx + 0.011, 0.5815, llbl, fontsize=5.65, color=INK if lc != MUTED else MUTED,
+                 ha="left", va="baseline")
 
     outcomes = [
-        ("other", "Substitute engine (pp)", (-10, 71), [0, 20, 40, 60]),
-        ("secs", "Mean response time (s)", (-14, 71), [0, 20, 40, 60]),
-        ("gt6", "Arrivals over 6 min (pp)", (-5.5, 24.5), [0, 5, 10, 15, 20]),
+        ("other", "Substitute engine (pp)", (-12, 82), [0, 20, 40, 60], "pp"),
+        ("secs", "Mean response delay (s)", (-16, 86), [0, 20, 40, 60], "s"),
+        ("gt6", "Arrivals > 6 min (pp)", (-6, 29.5), [0, 5, 10, 15, 20], "pp"),
     ]
-    exp_order = [("pre", "Before"), ("post", "After"), ("pre_minus_post", "Difference"), ("earlier", "Placebo")]
+    cohorts_b = [
+        ("fwd_2024_2025", -0.09, "D", PLUM, 4.1),
+        ("rev_2022_2023", +0.09, "o", TEAL, 4.2),
+    ]
 
-    for idx, (oc, title_b, ylim_b, yticks_b) in enumerate(outcomes):
-        ax_x0 = 0.052 + idx * 0.328
-        ax_w = 0.270
-        ax = fig.add_axes([ax_x0, 0.455, ax_w, 0.212])
+    for idx, (oc, title_b, ylim_b, yticks_b, unit) in enumerate(outcomes):
+        ax_x0 = 0.056 + idx * 0.326
+        ax = fig.add_axes([ax_x0, 0.362, 0.268, 0.186])
         ax.set_title(title_b, fontsize=6.6, color=INK, pad=6.5, fontweight="regular")
-        ax.axvspan(1.55, 2.45, color=PLUM_LT, alpha=0.55, zorder=0)
-        ax.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
-        ax.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+        ax.axhline(0, color="#9AA3AD", ls="--", lw=0.60, zorder=1)
+        ax.axvline(1.56, color=GRID, ls=":", lw=0.90, zorder=0)
+        ax.grid(axis="y", color=GRID, lw=0.45, zorder=0)
         ax.spines["left"].set_visible(False)
-        ax.tick_params(axis="y", length=0, pad=2.5, labelsize=5.9, colors=MUTED)
-        ax.tick_params(axis="x", length=0, pad=4.0, labelsize=5.8, colors=INK)
+        ax.tick_params(axis="y", length=0, pad=2.5, labelsize=5.8, colors=MUTED)
+        ax.tick_params(axis="x", length=0, pad=4.2, labelsize=5.85, colors=INK)
 
-        table_rows: dict[str, list[str]] = {"fwd_2024_2025": [], "rev_2022_2023": []}
-        for xi, (ek, _) in enumerate(exp_order):
-            for c_nm, dx, mk, col in [
-                ("fwd_2024_2025", -0.14, "D", PLUM),
-                ("rev_2022_2023", +0.14, "o", TEAL),
-            ]:
-                sub = df_na[(df_na["cohort"] == c_nm) & (df_na["spec"] == "all") & (df_na["outcome"] == oc) & (df_na["exposure"] == ek)]
-                r = sub.iloc[0]
-                b = float(r["b"])
-                lo, hi = float(r["lo95_twoway"]), float(r["hi95_twoway"])
-                ax.errorbar(xi + dx, b, yerr=[[b - lo], [hi - b]], fmt=mk, ms=4.0 if mk == "o" else 3.8,
-                            color=col, mfc="white" if ek == "earlier" else col, ecolor=col,
-                            elinewidth=1.05, capsize=2.1, capthick=0.95, zorder=4,
-                            markeredgewidth=0.95 if ek == "earlier" else 0.4)
-                table_rows[c_nm].append(fmt_minus(f"{b:+.1f}"))
+        span_y = ylim_b[1] - ylim_b[0]
+        deltas = {}
+        for c_nm, dx, mk, col, ms in cohorts_b:
+            b_pre, lo_pre, hi_pre = get_est(c_nm, oc, "pre")
+            b_post, lo_post, hi_post = get_est(c_nm, oc, "post")
+            b_dif, _, _ = get_est(c_nm, oc, "pre_minus_post")
+            b_pl, lo_pl, hi_pl = get_est(c_nm, oc, "earlier")
+            deltas[c_nm] = b_dif
 
-        ax.set_xticks(range(len(exp_order)), [e[1] for e in exp_order])
+            # Crisp slope bridge connecting Before -> After
+            ax.plot([0.0 + dx, 1.0 + dx], [b_pre, b_post], color=col, lw=1.25, alpha=0.80, zorder=3)
+            # Before & After filled points + 95% CIs
+            ax.errorbar([0.0 + dx, 1.0 + dx], [b_pre, b_post],
+                        yerr=[[b_pre - lo_pre, b_post - lo_post], [hi_pre - b_pre, hi_post - b_post]],
+                        fmt=mk, ms=ms, color=col, mfc=col, mec="white", mew=0.45,
+                        ecolor=col, elinewidth=1.05, capsize=2.0, capthick=0.95, zorder=4)
+            # Placebo open markers on the right
+            ax.errorbar([2.10 + dx], [b_pl], yerr=[[b_pl - lo_pl], [hi_pl - b_pl]],
+                        fmt=mk, ms=ms - 0.1, color=col, mfc="white", mec=col, mew=0.95,
+                        ecolor=col, elinewidth=0.95, capsize=1.9, capthick=0.85, zorder=4)
+
+        # Direct Δ callout parked cleanly in open headroom above Before->After bridge
+        y_top_delta = ylim_b[1] - span_y * 0.055
+        y_bot_delta = ylim_b[1] - span_y * 0.145
+        d_fwd = fmt_minus(f"Δ +{deltas['fwd_2024_2025']:.1f} {unit}")
+        d_rev = fmt_minus(f"Δ +{deltas['rev_2022_2023']:.1f} {unit}")
+        ax.text(0.50, y_top_delta, d_fwd, fontsize=5.65, color=PLUM, ha="center", va="top")
+        ax.text(0.50, y_bot_delta, d_rev, fontsize=5.65, color=TEAL, ha="center", va="top")
+
+        ax.set_xticks([0.0, 1.0, 2.10], ["Before", "After", "Placebo"])
         ax.set_yticks(yticks_b)
-        ax.set(xlim=(-0.55, 3.55), ylim=ylim_b)
+        ax.set(xlim=(-0.45, 2.55), ylim=ylim_b)
 
-        # Embedded crisp 2-row numeric table underneath each subplot
-        for r_i, (c_nm, mk, col) in enumerate([("fwd_2024_2025", "D", PLUM), ("rev_2022_2023", "o", TEAL)]):
-            ty = 0.415 - r_i * 0.022
-            fig.add_artist(Line2D([ax_x0 + 0.002], [ty + 0.004], marker=mk, ms=3.0, color=col, ls="none", transform=fig.transFigure))
-            for xi, val_txt in enumerate(table_rows[c_nm]):
-                fx = ax_x0 + ((xi + 0.55) / 4.10) * ax_w
-                fig.text(fx, ty, val_txt, fontsize=5.6, color=col, ha="center", va="baseline")
+    hrule(fig, 0.312, 0.020, 0.980, color=RULE, lw=0.70)
 
-    fig.text(0.020, 0.354,
-             "Before and after refer to ambulance arrival. Difference = before − after. The placebo uses engine status one hour earlier.",
-             fontsize=5.6, color=MUTED, ha="left", va="baseline")
-    fig.text(0.020, 0.335,
-             "Error bars and bands in B–D show 95% confidence intervals with two-way clustering by day and district.",
-             fontsize=5.6, color=MUTED, ha="left", va="baseline")
-
-    hrule(fig, 0.312, 0.020, 0.980)
-
-    # --- Panel c: Response-time thresholds (4 to 12 min) ---
-    editorial_header(fig, 0.020, 0.275, "C", "Response-time thresholds")
-    ax_c = fig.add_axes([0.072, 0.068, 0.405, 0.175])
+    # =========================================================================
+    # PANEL C: Threshold profile (4-12 min), crisp curves + direct labels
+    # =========================================================================
+    editorial_header(fig, 0.020, 0.276, "C", "Response-time thresholds")
+    ax_c = fig.add_axes([0.068, 0.064, 0.410, 0.184])
     thrs = [4, 5, 6, 7, 8, 9, 10, 12]
-    ax_c.axhline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
-    ax_c.axvline(8, color=SLATE, ls=":", lw=0.75, zorder=1)
-    ax_c.grid(axis="y", color=GRID, lw=0.50, zorder=0)
+    ax_c.axhline(0, color="#9AA3AD", ls="--", lw=0.60, zorder=1)
+    ax_c.axvline(6, color=PLUM_MID, ls=":", lw=0.70, zorder=1)
+    ax_c.axvline(8, color=SLATE, ls=":", lw=0.70, zorder=1)
+    ax_c.grid(axis="y", color=GRID, lw=0.45, zorder=0)
     val8: dict[str, float] = {}
-    for c_nm, col, mk, lbl in [
-        ("fwd_2024_2025", PLUM, "D", "2024–25"),
-        ("rev_2022_2023", TEAL, "o", "2022–23"),
-    ]:
+    for c_nm, col, mk in [("fwd_2024_2025", PLUM, "D"), ("rev_2022_2023", TEAL, "o")]:
         bs, los, his = [], [], []
         for t in thrs:
             r = df_cdf[(df_cdf["cohort"] == c_nm) & (df_cdf["outcome"] == f"gt{t}") & (df_cdf["exposure"] == "pre_minus_post")].iloc[0]
@@ -449,26 +543,26 @@ def make_fig1() -> None:
             his.append(float(r["hi95_twoway"]))
             if t == 8:
                 val8[c_nm] = float(r["b"])
-        ax_c.fill_between(thrs, los, his, color=col, alpha=0.14, lw=0, zorder=2)
-        ax_c.plot(thrs, bs, f"-{mk}", ms=3.5, lw=1.15, color=col, mec="white", mew=0.4, zorder=4)
-    # Clean "At 8 min" callout table in upper-right blank area
-    ax_c.text(0.79, 0.94, "At 8 min", transform=ax_c.transAxes, fontsize=5.8, color=INK, ha="center", va="top")
-    ax_c.scatter([9.2], [13.2], s=14, marker="D", color=PLUM, zorder=5)
-    ax_c.text(9.45, 13.2, "2024–25", fontsize=5.5, color=PLUM, va="center", ha="left")
-    ax_c.text(12.2, 13.2, fmt_minus(f"{val8['fwd_2024_2025']:+.1f} pp"), fontsize=5.5, color=PLUM, va="center", ha="right")
-    ax_c.scatter([9.2], [10.6], s=14, marker="o", color=TEAL, zorder=5)
-    ax_c.text(9.45, 10.6, "2022–23", fontsize=5.5, color=TEAL, va="center", ha="left")
-    ax_c.text(12.2, 10.6, fmt_minus(f"{val8['rev_2022_2023']:+.1f} pp"), fontsize=5.5, color=TEAL, va="center", ha="right")
+        ax_c.fill_between(thrs, los, his, color=col, alpha=0.13, lw=0, zorder=2)
+        ax_c.plot(thrs, bs, f"-{mk}", ms=3.5, lw=1.35, color=col, mec="white", mew=0.45, zorder=4)
+
+    ax_c.text(6.0, 16.5, "6 min peak", fontsize=5.15, color=PLUM, ha="center", va="top",
+              bbox=dict(fc="white", ec="none", pad=0.9, alpha=0.94), zorder=5)
+    ax_c.text(8.18, 16.5, "At 8 min", fontsize=5.25, color=INK, ha="left", va="top")
+    ax_c.text(8.18, 14.1, fmt_minus(f"2022–23: +{val8['rev_2022_2023']:.1f} pp"), fontsize=5.25, color=TEAL, ha="left", va="top")
+    ax_c.text(8.18, 11.7, fmt_minus(f"2024–25: +{val8['fwd_2024_2025']:.1f} pp"), fontsize=5.25, color=PLUM, ha="left", va="top")
 
     ax_c.set_xticks(thrs)
     ax_c.set_yticks([0, 5, 10, 15])
     ax_c.spines["left"].set_visible(False)
     ax_c.tick_params(axis="y", length=0, pad=3)
-    ax_c.set(xlim=(3.7, 12.35), ylim=(-3.6, 17.5), xlabel="Response-time threshold (min)", ylabel="Before − after (pp)")
+    ax_c.set(xlim=(3.7, 12.35), ylim=(-3.6, 17.6), xlabel="Response-time threshold (min)", ylabel="Before − after (pp)")
 
-    # --- Panel d: Sensitivity of the six-minute contrast ---
-    editorial_header(fig, 0.518, 0.275, "D", "Sensitivity of the six-minute contrast")
-    ax_d = fig.add_axes([0.695, 0.068, 0.230, 0.175])
+    # =========================================================================
+    # PANEL D: Pure-white editorial sensitivity forest plot (no heavy bands!)
+    # =========================================================================
+    editorial_header(fig, 0.518, 0.276, "D", "Sensitivity of the six-minute contrast")
+    ax_d = fig.add_axes([0.695, 0.064, 0.232, 0.184])
     specs_d = [
         ("fwd_2024_2025", "all", "2024–25 primary", PLUM, "D", True),
         ("fwd_2024_2025", "area_month", "District × month FE", PLUM, "D", False),
@@ -480,30 +574,24 @@ def make_fig1() -> None:
         ("rev_2022_2023", "2022", "2022 only", TEAL, "o", False),
         ("rev_2022_2023", "2023", "2023 only", TEAL, "o", False),
     ]
-    ax_d.axhspan(-0.46, 0.46, color=PLUM_LT, alpha=0.80, zorder=0, clip_on=False)
-    ax_d.axhspan(5.54, 6.46, color=TEAL_LT, alpha=0.85, zorder=0, clip_on=False)
-    # Extend subtle row highlight behind left labels and right value column
-    for row_i, bg_c in [(0, PLUM_LT), (6, TEAL_LT)]:
-        y_frac = (len(specs_d) - 1 - row_i) / (len(specs_d) - 0.1)
-        ax_d.add_patch(Rectangle((-0.78, row_i - 0.46), 0.78, 0.92, transform=ax_d.get_yaxis_transform(),
-                                 fc=bg_c, ec="none", alpha=0.75, clip_on=False, zorder=0))
-        ax_d.add_patch(Rectangle((1.00, row_i - 0.46), 0.23, 0.92, transform=ax_d.get_yaxis_transform(),
-                                 fc=bg_c, ec="none", alpha=0.75, clip_on=False, zorder=0))
-    ax_d.axvline(0, color=MUTED, ls="--", lw=0.60, zorder=1)
+    # Delicate hairline cohort divider on pure white canvas (no heavy pastel blocks)
+    ax_d.plot([-0.78, 1.22], [5.5, 5.5], transform=ax_d.get_yaxis_transform(), color=RULE, lw=0.75, clip_on=False, zorder=0)
+    ax_d.axvline(0, color="#9AA3AD", ls="--", lw=0.60, zorder=1)
     for yi, (c_nm, sp, lbl, col, mk, hi_row) in enumerate(specs_d):
-        r = df_na[(df_na["cohort"] == c_nm) & (df_na["spec"] == sp) & (df_na["outcome"] == "gt6") & (df_na["exposure"] == "pre_minus_post")].iloc[0]
-        b, lo, hi = float(r["b"]), float(r["lo95_twoway"]), float(r["hi95_twoway"])
-        ax_d.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk, ms=3.3, color=col,
-                      ecolor=col, elinewidth=0.95, capsize=1.8, capthick=0.85, zorder=4)
-        ax_d.text(-0.75, yi, lbl, transform=ax_d.get_yaxis_transform(), va="center", ha="left",
-                  fontsize=5.6, color=col if hi_row else INK)
-        ax_d.text(1.21, yi, fmt_minus(f"{b:+.1f}"), transform=ax_d.get_yaxis_transform(), va="center", ha="right",
-                  fontsize=5.6, color=col)
+        b, lo, hi = get_est(c_nm, "gt6", "pre_minus_post", sp)
+        ax_d.errorbar(b, yi, xerr=[[b - lo], [hi - b]], fmt=mk,
+                      ms=4.1 if hi_row else 3.0, color=col, mec="white", mew=0.35,
+                      ecolor=col, elinewidth=1.25 if hi_row else 0.85,
+                      capsize=2.0 if hi_row else 1.5, capthick=0.95 if hi_row else 0.75, zorder=4)
+        ax_d.text(-0.76, yi, lbl, transform=ax_d.get_yaxis_transform(), va="center", ha="left",
+                  fontsize=5.65 if hi_row else 5.4, color=col if hi_row else INK)
+        ax_d.text(1.22, yi, fmt_minus(f"{b:+.1f}"), transform=ax_d.get_yaxis_transform(), va="center", ha="right",
+                  fontsize=5.65 if hi_row else 5.4, color=col if hi_row else MUTED)
     ax_d.set_yticks([])
     ax_d.set_xticks([0, 5, 10, 15, 20])
     ax_d.invert_yaxis()
     ax_d.spines["left"].set_visible(False)
-    ax_d.set(xlim=(-1.5, 23.0), ylim=(len(specs_d) - 0.4, -0.6), xlabel="Before − after (pp)")
+    ax_d.set(xlim=(-1.5, 23.2), ylim=(len(specs_d) - 0.35, -0.65), xlabel="Before − after (pp)")
 
     save_fig(fig, "Fig1_NextAlarm_Conflict")
 
